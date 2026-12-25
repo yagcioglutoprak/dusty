@@ -26,7 +26,7 @@
 "target.zoom-updates" = "Zoom Update Installers";
 "about.zoom-updates" = "Installers of Zoom updates that are already installed.";
 "target.telegram-media-cache" = "Telegram Media Cache";
-"about.telegram-media-cache" = "Pictures and videos from your chats. Telegram downloads them again when you open them.";
+"about.telegram-media-cache" = "Pictures and videos from your chats. Telegram downloads them again, except those from secret chats.";
 "target.xcode-derived-data" = "Xcode DerivedData";
 "about.xcode-derived-data" = "What Xcode built from your projects. The next build of each one takes longer.";
 "target.xcode-previews" = "Xcode SwiftUI Previews";
@@ -36,7 +36,7 @@
 "target.core-simulator-caches" = "Simulator Caches";
 "about.core-simulator-caches" = "Files that help simulators start faster.";
 "target.simulator-unavailable" = "Unavailable Simulators";
-"about.simulator-unavailable" = "Simulators for iOS versions this Xcode can no longer run.";
+"about.simulator-unavailable" = "Simulators this Xcode cannot run, with the apps and data inside them.";
 "target.npm-cache" = "npm Cache";
 "about.npm-cache" = "Packages npm already downloaded. It gets them again when a project needs them.";
 "target.yarn-cache" = "Yarn Cache";
@@ -103,6 +103,8 @@
 "about.old-simulators" = "Simulated devices with the apps and data inside them.";
 "target.diagnostic-logs" = "Crash Reports";
 "about.diagnostic-logs" = "Reports of apps that crashed, older than the age you set.";
+"target.npx-tools" = "npx Tools";
+"about.npx-tools" = "Tools you started with npx. npx downloads them again, but some keep settings or data in here.";
 "target.ollama-models" = "Ollama Models";
 "about.ollama-models" = "Models you downloaded with Ollama. Each one is several gigabytes to download again.";
 "target.ai-model-caches" = "AI Models";
@@ -122,6 +124,7 @@
 "level.developer.subtitle" = "Downloaded or built again when you need it.";
 "level.deep.subtitle" = "Large things only you can judge.";
 "docker.prune.item" = "Unused images, build cache and stopped containers";
+"skip.cannotTell" = "macOS did not say which files are in use";
 "skip.inUse" = "in use by %@";
 "advisory.orphan.title" = "%@ left behind";
 "advisory.orphan.detail" = "%1$@ does not seem to be installed anymore, but %2$@ of its data is still here.";

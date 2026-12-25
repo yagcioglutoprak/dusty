@@ -32,12 +32,12 @@ struct ConfirmationSheet: View {
 
     /// Deleted at once: the Trash itself, and what goes through another tool.
     private var permanent: [Group] {
-        groups.filter { $0.target.bypassesTrash || $0.target.action != .files }
+        request.withoutUndo ? groups : groups.filter { $0.target.bypassesTrash || $0.target.action != .files }
     }
 
     /// Kept in the Trash, so the space only comes back when the user empties it.
     private var toTrash: [Group] {
-        guard settings.moveToTrashDefault else { return [] }
+        guard settings.moveToTrashDefault, !request.withoutUndo else { return [] }
         return groups.filter { $0.target.comeback == .never && !$0.target.bypassesTrash && $0.target.action == .files }
     }
 
@@ -83,6 +83,10 @@ struct ConfirmationSheet: View {
 
     private var summary: String {
         if settings.dryRunDefault { return L10n.t("confirm.dryRunNote", "Dry run: nothing will be deleted") }
+        if request.withoutUndo {
+            return L10n.t("confirm.noRoomForUndo",
+                          "Your disk is so full that Dusty can’t keep these for 30 seconds. They are deleted at once.")
+        }
         if isAllPermanent { return L10n.t("confirm.noUndo", "This cannot be undone.") }
         return L10n.t("confirm.undoNote", "You can put everything back for 30 seconds.")
     }

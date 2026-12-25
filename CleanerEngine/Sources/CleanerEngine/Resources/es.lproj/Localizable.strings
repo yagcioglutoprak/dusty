@@ -26,7 +26,7 @@
 "target.zoom-updates" = "Instaladores de actualización de Zoom";
 "about.zoom-updates" = "Instaladores de actualizaciones de Zoom que ya están instaladas.";
 "target.telegram-media-cache" = "Caché multimedia de Telegram";
-"about.telegram-media-cache" = "Fotos y vídeos de tus chats. Telegram los vuelve a bajar cuando los abres.";
+"about.telegram-media-cache" = "Fotos y vídeos de tus chats. Telegram los vuelve a bajar, menos los de los chats secretos.";
 "target.xcode-derived-data" = "DerivedData de Xcode";
 "about.xcode-derived-data" = "Lo que Xcode compiló de tus proyectos. La próxima compilación de cada uno tarda más.";
 "target.xcode-previews" = "Vistas previas de SwiftUI en Xcode";
@@ -36,7 +36,7 @@
 "target.core-simulator-caches" = "Cachés del simulador";
 "about.core-simulator-caches" = "Archivos que ayudan a que los simuladores arranquen antes.";
 "target.simulator-unavailable" = "Simuladores no disponibles";
-"about.simulator-unavailable" = "Simuladores de versiones de iOS que este Xcode ya no puede ejecutar.";
+"about.simulator-unavailable" = "Simuladores que este Xcode no puede abrir, con las apps y los datos que tienen dentro.";
 "target.npm-cache" = "Caché de npm";
 "about.npm-cache" = "Paquetes que npm ya descargó. Los vuelve a bajar cuando un proyecto los necesita.";
 "target.yarn-cache" = "Caché de Yarn";
@@ -103,6 +103,8 @@
 "about.old-simulators" = "Dispositivos simulados, con las apps y los datos que tienen dentro.";
 "target.diagnostic-logs" = "Informes de fallos";
 "about.diagnostic-logs" = "Informes de apps que fallaron, más antiguos que la edad que elegiste.";
+"target.npx-tools" = "Herramientas de npx";
+"about.npx-tools" = "Herramientas que abriste con npx. npx las vuelve a bajar, pero algunas guardan aquí ajustes o datos.";
 "target.ollama-models" = "Modelos de Ollama";
 "about.ollama-models" = "Modelos que bajaste con Ollama. Volver a bajar cada uno son varios gigabytes.";
 "target.ai-model-caches" = "Modelos de IA";
@@ -122,6 +124,7 @@
 "level.developer.subtitle" = "Se vuelve a bajar o compilar cuando lo necesitas.";
 "level.deep.subtitle" = "Cosas grandes que solo tú puedes valorar.";
 "docker.prune.item" = "Imágenes sin usar, caché de compilación y contenedores detenidos";
+"skip.cannotTell" = "macOS no dijo qué archivos están en uso";
 "skip.inUse" = "en uso por %@";
 "advisory.orphan.title" = "%@ dejó datos atrás";
 "advisory.orphan.detail" = "%1$@ ya no parece estar instalado, pero %2$@ de sus datos siguen aquí.";

@@ -9,6 +9,8 @@ public enum SafetyError: Error, Equatable, Sendable {
     case pathTraversal(String)
     case invalidPath(String)
     case inUse(String, by: String)
+    /// The list of running programs could not be read, so nothing counts as free.
+    case cannotTellWhatIsInUse
 }
 
 /// Where one target may delete, worked out once and used for a whole scan or clean.
@@ -98,18 +100,20 @@ public struct SafetyValidator: @unchecked Sendable {
 
     /// Every existing folder a template with `*` stands for. A template without one is
     /// returned as it is, whether or not the folder exists.
-    func expandPattern(_ template: String) -> [String] {
+    func expandPattern(_ template: String, matchingFiles: Bool = false) -> [String] {
         let path = expandPath(template)
         guard path.contains("*") else { return [path] }
         var matches = [""]
-        for component in path.split(separator: "/").map(String.init) {
+        let components = path.split(separator: "/").map(String.init)
+        for (index, component) in components.enumerated() {
+            let mayBeFile = matchingFiles && index == components.count - 1
             matches = matches.flatMap { parent -> [String] in
                 guard component.contains("*") else { return [parent + "/" + component] }
                 let names = (try? fileManager.contentsOfDirectory(atPath: parent)) ?? []
                 return names
                     .filter { !$0.hasPrefix(".") && fnmatch(component, $0, 0) == 0 }
                     .map { parent + "/" + $0 }
-                    .filter { fileManager.isRealDirectory($0) }
+                    .filter { mayBeFile || fileManager.isRealDirectory($0) }
             }
         }
         return matches.filter { fileManager.fileExists(atPath: $0) }.sorted()
@@ -118,7 +122,7 @@ public struct SafetyValidator: @unchecked Sendable {
     public func resolveAllowlistedPaths(for target: CleanupTarget) -> [String] {
         guard allowedTargetIDs.contains(target.id) else { return [] }
         if target.usesDynamicPaths { return resolveDynamicPaths(for: target) }
-        return target.pathTemplates.flatMap(expandPattern)
+        return target.pathTemplates.flatMap { expandPattern($0) }
     }
 
     // MARK: - Scope
@@ -135,22 +139,33 @@ public struct SafetyValidator: @unchecked Sendable {
     }
 
     private func scope(for target: CleanupTarget, roots: [String]) -> CleanupScope {
-        let roots = roots.map(Paths.standardized)
-        var offLimits = (CleanupTargetRegistry.excludedSubpaths[target.id] ?? []).map(expandPath)
+        // Two templates can be one folder when ~/.cache is a link to ~/Library/Caches.
+        var seen: Set<String> = []
+        let roots = roots.map(Paths.standardized).filter { seen.insert(Paths.resolved($0).lowercased()).inserted }
+
+        var inner = CleanupTargetRegistry.protectedSubpaths.flatMap { expandPattern($0, matchingFiles: true) }
         if !target.usesDynamicPaths {
             // The more specific target owns the folder: Homebrew's downloads are Homebrew's,
             // not an app cache.
             for other in allowedTargets where other.id != target.id && !other.usesDynamicPaths {
-                for path in other.pathTemplates.flatMap(expandPattern) {
-                    let isInner = roots.contains {
-                        CleanupScope.path(path, isInside: $0) && path.count > $0.count
-                    }
-                    if isInner { offLimits.append(path) }
-                }
+                inner += other.pathTemplates.flatMap { expandPattern($0) }
             }
         }
-        // The same folders by their real location, so a link cannot lead into them.
-        offLimits += offLimits.map(Paths.resolved)
+        // Compared as written and by real location, so a link hides nothing. Only what lies
+        // inside a root counts: the opt-in AI models name folders within the protected ones.
+        let realRoots = roots.map(Paths.resolved)
+        var offLimits: [String] = []
+        for path in inner {
+            let real = Paths.resolved(path)
+            let isInner = roots.contains { CleanupScope.path(path, isInside: $0) && path.count > $0.count }
+                || realRoots.contains { CleanupScope.path(real, isInside: $0) && real.count > $0.count }
+            if isInner { offLimits += [path, real] }
+        }
+        // A link inside a root can point back into the same root under another name.
+        for (root, realRoot) in zip(roots, realRoots) where root != realRoot {
+            offLimits += offLimits.filter { CleanupScope.path($0, isInside: realRoot) }
+                .map { root + $0.dropFirst(realRoot.count) }
+        }
         return CleanupScope(
             target: target,
             roots: roots,
@@ -169,7 +184,7 @@ public struct SafetyValidator: @unchecked Sendable {
                 ChromiumAppCaches.restorableFolders(in: $0, fileManager: fileManager)
             }
         }
-        return target.pathTemplates.flatMap(expandPattern)
+        return target.pathTemplates.flatMap { expandPattern($0) }
     }
 
     // MARK: - Validation

@@ -154,6 +154,8 @@ public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
     public var inUseBy: String?
     /// Folders inside the item that a running program uses. The rest can still go.
     public var keptPaths: [String]
+    /// Dusty does not know what this folder is, so it neither ticks nor plans it.
+    public var isUnknown: Bool
 
     public init(
         id: String = UUID().uuidString,
@@ -165,7 +167,8 @@ public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
         isSelected: Bool = true,
         lastModified: Date? = nil,
         inUseBy: String? = nil,
-        keptPaths: [String] = []
+        keptPaths: [String] = [],
+        isUnknown: Bool = false
     ) {
         self.id = id
         self.path = path
@@ -177,6 +180,7 @@ public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
         self.lastModified = lastModified
         self.inUseBy = inUseBy
         self.keptPaths = keptPaths
+        self.isUnknown = isUnknown
     }
 
     /// Ticked, and nothing is using it.
@@ -351,6 +355,9 @@ public struct DeletionResult: Sendable {
     public let skippedPaths: [(path: String, reason: String)]
     public let freeSpaceBefore: Int64
     public let freeSpaceAfter: Int64
+    /// Items that stayed because the disk is so full that nothing can be set aside for
+    /// undo. Deleting them at once still works.
+    public var pathsWithoutRoomForUndo: [String] = []
 
     /// The part of `bytesFreed` that only comes back once the Trash is emptied.
     public var bytesInTrash: Int64 {

@@ -61,12 +61,12 @@ final class AIModelStoreTests: XCTestCase {
     // MARK: - Developer ~/.cache sweep
 
     func testDeveloperScanSelectsCachesButNotModelStores() async throws {
-        try makeFiles(modelStoreFiles + [".cache/pip-like/y"])
+        try makeFiles(modelStoreFiles + [".cache/pip-tools/y"])
 
         let result = await makeEngine().scanTarget(target("xdg-cache"), options: CleanerOptions())
 
-        XCTAssertEqual(result.resolvedPaths.filter(\.isSelected).map(\.path), [home(".cache/pip-like")])
-        XCTAssertEqual(result.resolvedPaths.map(\.path), [home(".cache/pip-like")],
+        XCTAssertEqual(result.resolvedPaths.filter(\.isSelected).map(\.path), [home(".cache/pip-tools")])
+        XCTAssertEqual(result.resolvedPaths.map(\.path), [home(".cache/pip-tools")],
                        "Model stores are not even listed, so they never count toward the clean")
     }
 
@@ -82,7 +82,7 @@ final class AIModelStoreTests: XCTestCase {
                 continue
             }
         }
-        XCTAssertNil(validator.validateDeletionPath(home(".cache/pip-like"), for: t).error)
+        XCTAssertNil(validator.validateDeletionPath(home(".cache/pip-tools"), for: t).error)
         XCTAssertNil(validator.validateDeletionPath(home(".cache/huggingface-cli-lookalike"), for: t).error,
                      "Only the exact store folders are excluded, not every name sharing a prefix")
     }
@@ -107,27 +107,24 @@ final class AIModelStoreTests: XCTestCase {
     }
 
     func testClearingDotCacheItselfLeavesModelStores() async throws {
-        try makeFiles(modelStoreFiles + [".cache/pip-like/y"])
+        try makeFiles(modelStoreFiles + [".cache/pip-tools/y"])
         let t = target("xdg-cache")
         let root = ResolvedPath(path: home(".cache"), displayName: ".cache",
                                 targetID: t.id, estimatedBytes: 1024, isSelected: true)
 
         _ = await makeEngine().delete(paths: [root], targets: [t], options: CleanerOptions())
 
-        XCTAssertFalse(fileManager.fileExists(atPath: home(".cache/pip-like")))
+        XCTAssertFalse(fileManager.fileExists(atPath: home(".cache/pip-tools")))
         for file in modelStoreFiles {
             XCTAssertTrue(fileManager.fileExists(atPath: home(file)), "\(file) must survive")
         }
     }
 
-    func testEveryExclusionNamesARegisteredTargetAndSitsUnderItsRoot() {
-        for (id, subpaths) in CleanupTargetRegistry.excludedSubpaths {
-            let t = CleanupTargetRegistry.all.first { $0.id == id }
-            XCTAssertNotNil(t, "Exclusion for unknown target \(id)")
-            for subpath in subpaths {
-                XCTAssertTrue(t?.pathTemplates.contains { subpath.hasPrefix($0 + "/") } ?? false,
-                              "\(subpath) is outside \(id)'s roots, so excluding it does nothing")
-            }
+    func testEveryProtectedFolderSitsInsideSomeTarget() {
+        let roots = CleanupTargetRegistry.all.flatMap(\.pathTemplates)
+        for subpath in CleanupTargetRegistry.protectedSubpaths {
+            XCTAssertTrue(roots.contains { subpath.hasPrefix($0 + "/") },
+                          "\(subpath) is in no target, so protecting it does nothing")
         }
     }
 
@@ -153,7 +150,7 @@ final class AIModelStoreTests: XCTestCase {
         for relative in [
             ".cache/huggingface", ".cache/huggingface/token", ".cache/torch",
             ".cache/lm-studio", ".cache/lm-studio/conversations", ".lmstudio", ".lmstudio/conversations",
-            ".cache/pip-like",
+            ".cache/pip-tools",
         ] {
             XCTAssertNotNil(validator.validateDeletionPath(home(relative), for: t).error, "\(relative) must be refused")
         }

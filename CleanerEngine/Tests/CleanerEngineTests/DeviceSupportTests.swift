@@ -17,6 +17,13 @@ final class DeviceSupportTests: XCTestCase {
                        ["17.5.1 (21F90)", "9.3 (13E233)"])
     }
 
+    func testABetaAndItsReleaseBothStay() {
+        // One version number, two builds, and no way to tell which one a device runs.
+        XCTAssertEqual(DeviceSupport.outdated(in: [
+            "iPhone17,1 26.2 (23C5027f)", "iPhone17,1 26.2 (23C55)", "iPhone17,1 26.1 (23B85)",
+        ]), ["iPhone17,1 26.1 (23B85)"])
+    }
+
     func testOtherFilesAreNeverOffered() {
         XCTAssertEqual(DeviceSupport.outdated(in: [".DS_Store", "notes", "backup copy", "26.0 (23A1)"]), [])
     }

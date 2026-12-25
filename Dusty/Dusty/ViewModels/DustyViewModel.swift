@@ -22,6 +22,8 @@ struct CleanRequest: Identifiable, Equatable {
 
     let source: Source
     let items: [ResolvedPath]
+    /// The disk is too full to set the items aside first.
+    var withoutUndo = false
     var id: String { items.map(\.id).joined() }
 
     var bytes: Int64 { items.reduce(0) { $0 + $1.estimatedBytes } }
@@ -125,6 +127,11 @@ final class DustyViewModel: ObservableObject {
         let engine = self.engine
         Task.detached(priority: .utility) { engine.purgeLeftovers() }
         observeApps()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.finishCleanBeforeQuitting() }
+        }
     }
 
     /// "In use by Spotify" has to go away when Spotify quits, and appear when it opens.
@@ -444,14 +451,23 @@ final class DustyViewModel: ObservableObject {
         cleaningSource = request.source
         errorMessage = nil
 
-        let options = settings.cleanerOptions
+        var options = settings.cleanerOptions
+        if request.withoutUndo { options.disposal = .delete }
         let targets = scan.targetResults.map(\.target)
         let result = await engine.delete(paths: request.items, targets: targets, options: options)
         lastDeletionResult = result
         isCleaning = false
         cleaningSource = nil
 
-        if !result.skippedPaths.isEmpty && result.entries.isEmpty {
+        let withoutRoom = Set(result.pathsWithoutRoomForUndo)
+        if !withoutRoom.isEmpty {
+            // Irreplaceable items stay: they only ever leave through the Trash.
+            let items = request.items.filter {
+                withoutRoom.contains($0.path) && CleanupTargetRegistry.target(id: $0.targetID)?.comeback != .never
+            }
+            if !items.isEmpty { pendingClean = CleanRequest(source: request.source, items: items, withoutUndo: true) }
+        }
+        if !result.skippedPaths.isEmpty && result.entries.isEmpty && pendingClean == nil {
             errorMessage = L10n.t("error.cleanupFailed", "Cleanup failed: check permissions or try again.")
         }
 
@@ -556,6 +572,11 @@ final class DustyViewModel: ObservableObject {
         }
     }
 
+    private func finishCleanBeforeQuitting() {
+        guard canUndo else { return }
+        engine.purgeAfterQuit(undoEntries)
+    }
+
     // MARK: - Making room
 
     /// Work out a new plan. Items somebody removed or added by hand stay that way.
@@ -647,7 +668,8 @@ final class DustyViewModel: ObservableObject {
         mutateScanResult(level: level) { levelResult in
             guard let ti = levelResult.targetResults.firstIndex(where: { $0.id == targetID }) else { return }
             for i in levelResult.targetResults[ti].resolvedPaths.indices {
-                levelResult.targetResults[ti].resolvedPaths[i].isSelected = selected
+                let isUnknown = levelResult.targetResults[ti].resolvedPaths[i].isUnknown
+                levelResult.targetResults[ti].resolvedPaths[i].isSelected = selected && !isUnknown
             }
         }
     }
@@ -779,7 +801,8 @@ final class DustyViewModel: ObservableObject {
         mutateScanResult(level: level) { levelResult in
             for ti in levelResult.targetResults.indices {
                 for pi in levelResult.targetResults[ti].resolvedPaths.indices {
-                    levelResult.targetResults[ti].resolvedPaths[pi].isSelected = selected
+                    let isUnknown = levelResult.targetResults[ti].resolvedPaths[pi].isUnknown
+                    levelResult.targetResults[ti].resolvedPaths[pi].isSelected = selected && !isUnknown
                 }
             }
         }

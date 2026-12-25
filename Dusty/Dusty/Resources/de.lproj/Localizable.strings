@@ -334,3 +334,7 @@
 /* Dusty 3 */
 "target.partlyInUse" = "Weitere %1$@ von %2$@ verwendet";
 "hero.quitForMore" = "Beende %1$@, um %2$@ mehr aufzuräumen.";
+
+/* Dusty 3 */
+"path.unknown" = "Das kennt Dusty nicht. Sieh hinein, bevor du es markierst.";
+"confirm.noRoomForUndo" = "Deine Festplatte ist so voll, dass Dusty das nicht 30 Sekunden aufheben kann. Es wird sofort gelöscht.";

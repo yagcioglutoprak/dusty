@@ -26,7 +26,7 @@
 "target.zoom-updates" = "Installeurs de mise à jour Zoom";
 "about.zoom-updates" = "Les installeurs de mises à jour Zoom déjà installées.";
 "target.telegram-media-cache" = "Cache multimédia Telegram";
-"about.telegram-media-cache" = "Les photos et vidéos de vos conversations. Telegram les retélécharge quand vous les ouvrez.";
+"about.telegram-media-cache" = "Images et vidéos de vos discussions. Telegram les retélécharge, sauf celles des échanges secrets.";
 "target.xcode-derived-data" = "DerivedData Xcode";
 "about.xcode-derived-data" = "Ce que Xcode a compilé pour vos projets. La prochaine compilation de chacun sera plus longue.";
 "target.xcode-previews" = "Aperçus SwiftUI de Xcode";
@@ -36,7 +36,7 @@
 "target.core-simulator-caches" = "Caches du simulateur";
 "about.core-simulator-caches" = "Des fichiers qui aident les simulateurs à démarrer plus vite.";
 "target.simulator-unavailable" = "Simulateurs indisponibles";
-"about.simulator-unavailable" = "Des simulateurs pour des versions d'iOS que ce Xcode ne peut plus lancer.";
+"about.simulator-unavailable" = "Simulateurs que ce Xcode ne peut pas lancer, avec les apps et les données qu'ils contiennent.";
 "target.npm-cache" = "Cache npm";
 "about.npm-cache" = "Des paquets déjà téléchargés par npm. Ils reviennent quand un projet en a besoin.";
 "target.yarn-cache" = "Cache Yarn";
@@ -103,6 +103,8 @@
 "about.old-simulators" = "Des appareils simulés, avec les apps et les données qu'ils contiennent.";
 "target.diagnostic-logs" = "Rapports de plantage";
 "about.diagnostic-logs" = "Des rapports d'apps qui ont planté, plus anciens que l'âge choisi.";
+"target.npx-tools" = "Outils npx";
+"about.npx-tools" = "Outils lancés avec npx. npx les retélécharge, mais certains gardent ici des réglages ou des données.";
 "target.ollama-models" = "Modèles Ollama";
 "about.ollama-models" = "Des modèles téléchargés avec Ollama. Chacun pèse plusieurs gigaoctets à retélécharger.";
 "target.ai-model-caches" = "Modèles d'IA";
@@ -122,6 +124,7 @@
 "level.developer.subtitle" = "Retéléchargé ou recompilé quand vous en avez besoin.";
 "level.deep.subtitle" = "De gros éléments que vous seul pouvez juger.";
 "docker.prune.item" = "Images inutilisées, cache de build et conteneurs arrêtés";
+"skip.cannotTell" = "macOS n'a pas dit quels fichiers sont utilisés";
 "skip.inUse" = "utilisé par %@";
 "advisory.orphan.title" = "%@ : données restantes";
 "advisory.orphan.detail" = "%1$@ ne semble plus installé, mais %2$@ de ses données sont encore là.";

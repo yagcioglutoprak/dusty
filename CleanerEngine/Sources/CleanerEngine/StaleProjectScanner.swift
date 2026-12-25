@@ -10,7 +10,7 @@ public struct StaleProjectArtifact: Codable, Sendable, Hashable {
     public let projectName: String
     /// The build folder's name ("node_modules", "target", ".venv").
     public let artifactName: String
-    /// Newest write anywhere in the project outside its build folders.
+    /// Newest write in the project, its build folders included at their top.
     public let lastActivity: Date
 
     public init(path: String, projectName: String, artifactName: String, lastActivity: Date) {
@@ -25,7 +25,8 @@ public struct StaleProjectArtifact: Codable, Sendable, Hashable {
 ///
 /// A folder only counts when the file of the tool that makes it sits right next to it, so
 /// a folder somebody happened to call "target" or "build" is never offered. A project is
-/// old only when every file in it is old: one edit anywhere, at any depth, keeps it.
+/// old only when every file in it is old: one edit anywhere, at any depth, keeps it. So
+/// does a build folder that was filled again lately, because somebody runs that project.
 ///
 /// Documents and Desktop are not scanned: they are prohibited paths for the whole
 /// engine, and that stays absolute.
@@ -77,8 +78,6 @@ public enum StaleProjectScanner {
         ]
     }()
 
-    private static let allArtifactNames: Set<String> = Set(artifactsByMarker.values.flatMap { $0 })
-
     public static func staleArtifacts(
         scanRoots: [String],
         fileManager: FileManager = .default,
@@ -94,6 +93,21 @@ public enum StaleProjectScanner {
             findProjects(in: root, depth: 0, cutoff: cutoff, into: &artifacts)
         }
         return artifacts.sorted { $0.path < $1.path }
+    }
+
+    /// The project a build folder belongs to: the outermost folder below a scan root that
+    /// holds a manifest or a repository. The folder's parent when there is none.
+    static func project(of artifact: String, scanRoots: [String]) -> String {
+        let parent = (artifact as NSString).deletingLastPathComponent
+        guard let root = scanRoots.first(where: { CleanupScope.path(parent, isInside: $0) }) else { return parent }
+        var folder = String(parent.prefix(root.count))
+        var rest = parent.dropFirst(root.count).split(separator: "/")[...]
+        while true {
+            let names = (TreeMeasurer.list(folder) ?? []).map(\.name)
+            if names.contains(where: { $0 == ".git" || artifactsByMarker[$0] != nil }) { return folder }
+            guard let next = rest.popFirst() else { return parent }
+            folder += "/" + next
+        }
     }
 
     private struct FolderID: Hashable {
@@ -146,22 +160,24 @@ public enum StaleProjectScanner {
             guard entriesRead <= maxEntriesPerProject else { return [] }
 
             var artifactNames: Set<String> = []
-            if folder.depth <= maxPackageDepth {
-                for entry in entries { artifactNames.formUnion(artifactsByMarker[entry.name] ?? []) }
-                // A Unity project has no manifest file, but always these two folders.
-                let names = Set(entries.map(\.name))
-                if names.isSuperset(of: ["Assets", "ProjectSettings"]) { artifactNames.insert("Library") }
-            }
+            for entry in entries { artifactNames.formUnion(artifactsByMarker[entry.name] ?? []) }
+            // A Unity project has no manifest file, but always these two folders.
+            if Set(entries.map(\.name)).isSuperset(of: ["Assets", "ProjectSettings"]) { artifactNames.insert("Library") }
             for entry in entries {
                 let path = folder.path + "/" + entry.name
-                if artifactNames.contains(entry.name) {
+                // The same name without its manifest is somebody's own folder: a "build"
+                // with hand-written scripts counts as source like everything else.
+                if artifactNames.contains(entry.name), isWhatItClaims(path, name: entry.name) {
                     // A link could lead anywhere, so only a real folder is offered.
-                    if entry.kind == .folder && isWhatItClaims(path, name: entry.name) {
+                    guard entry.kind == .folder else { continue }
+                    newest = max(newest, lastFilled(path, own: entry.modified))
+                    guard newest < cutoff else { return [] }
+                    if folder.depth <= maxPackageDepth {
                         found.append((path, displayName(of: folder.path, in: root), entry.name))
                     }
                     continue
                 }
-                if allArtifactNames.contains(entry.name) || entry.name == ".git" { continue }
+                if entry.name == ".git" { continue }
                 // Finder rewrites .DS_Store when somebody only looks at a folder.
                 if entry.name == ".DS_Store" { continue }
                 newest = max(newest, entry.modified)
@@ -182,6 +198,12 @@ public enum StaleProjectScanner {
     private static func isWhatItClaims(_ path: String, name: String) -> Bool {
         guard name == "venv" || name == ".venv" else { return true }
         return modificationDate(path + "/pyvenv.cfg") != nil
+    }
+
+    /// The newest write at the top of a build folder. Installers and compilers leave one
+    /// there each time they run, and reading the whole tree would take too long.
+    private static func lastFilled(_ path: String, own: Date) -> Date {
+        (TreeMeasurer.list(path) ?? []).filter { $0.name != ".DS_Store" }.reduce(own) { max($0, $1.modified) }
     }
 
     private static func displayName(of folder: String, in root: String) -> String {

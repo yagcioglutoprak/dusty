@@ -16,6 +16,9 @@ public final class CleanerEngine: @unchecked Sendable {
     private let takeUsage: @Sendable () -> UsageSnapshot
     private let asksOtherTools: Bool
 
+    /// Seconds before a clean asks again which files are in use.
+    private let usageLifetime: TimeInterval
+
     /// Targets looked up at once. Some of them wait for `simctl` or Docker.
     private let maxConcurrentTargets = 6
 
@@ -27,6 +30,7 @@ public final class CleanerEngine: @unchecked Sendable {
         deletionLog: DeletionLogStore? = nil,
         homeDirectory: URL? = nil,
         usage: (@Sendable () -> UsageSnapshot)? = nil,
+        usageLifetime: TimeInterval = 2,
         asksOtherTools: Bool = true
     ) {
         let home = homeDirectory ?? fileManager.homeDirectoryForCurrentUser
@@ -40,6 +44,7 @@ public final class CleanerEngine: @unchecked Sendable {
         self.deletionLog = deletionLog ?? FileDeletionLogStore(fileManager: fileManager)
         self.holdingArea = HoldingArea(homeDirectory: home)
         self.asksOtherTools = asksOtherTools
+        self.usageLifetime = usageLifetime
         self.takeUsage = usage ?? { UsageSnapshot.take(home: home.path) }
     }
 
@@ -171,7 +176,8 @@ public final class CleanerEngine: @unchecked Sendable {
             isSelected: candidate.isSelected,
             lastModified: candidate.lastUsed ?? newest,
             inUseBy: candidate.inUseBy,
-            keptPaths: candidate.keptPaths
+            keptPaths: candidate.keptPaths,
+            isUnknown: candidate.isUnknown
         )
     }
 
@@ -222,11 +228,16 @@ public final class CleanerEngine: @unchecked Sendable {
         let targetsByID = Dictionary(targets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Asked again now, not taken from the scan: minutes may have passed, and an app
         // may have started in between.
-        let collector = TargetCollector(
-            fileManager: fileManager, validator: validator, usage: takeUsage(), options: options, now: Date())
+        func currentCollector() -> TargetCollector {
+            TargetCollector(
+                fileManager: fileManager, validator: validator, usage: takeUsage(), options: options, now: Date())
+        }
+        var collector = currentCollector()
+        var checkedAt = Date()
 
         var entries: [DeletionEntry] = []
         var skipped: [(String, String)] = []
+        var withoutRoom: [String] = []
         let freeBefore = diskMonitor.availableCapacityBytes()
 
         // The folder a target sweeps stays, only what is in it goes. Neither the app nor
@@ -255,6 +266,12 @@ public final class CleanerEngine: @unchecked Sendable {
                 }
                 guard let scope = scopes[target.id] else { throw SafetyError.pathNotInAllowlist(item.path) }
                 try validator.validate(item.path, in: scope).get()
+                // Deleting one large store takes minutes, long enough to open an app.
+                if Date().timeIntervalSince(checkedAt) > usageLifetime {
+                    collector = currentCollector()
+                    checkedAt = Date()
+                }
+                guard collector.usage.isReliable else { throw SafetyError.cannotTellWhatIsInUse }
                 let (program, busy) = collector.occupancy(of: item.path, target: target)
                 if let program { throw SafetyError.inUse(item.path, by: program) }
 
@@ -266,24 +283,27 @@ public final class CleanerEngine: @unchecked Sendable {
                 // One line per item, also when it was taken apart around a running tool.
                 try? deletionLog.append(DeletionEntry(
                     path: item.path,
-                    bytes: item.estimatedBytes,
+                    bytes: partialError == nil ? item.estimatedBytes : removed.reduce(0) { $0 + $1.bytes },
                     movedToTrash: removed.first?.movedToTrash ?? false,
                     dryRun: options.dryRun,
                     trashedPath: removed.count == 1 ? removed[0].trashedPath : nil,
                     targetID: target.id
                 ))
             } catch {
+                if HoldingArea.isOutOfSpace(error) { withoutRoom.append(item.path) }
                 skipped.append((item.path, Self.reason(error)))
             }
         }
 
-        return DeletionResult(
+        var result = DeletionResult(
             entries: entries,
             bytesFreed: entries.reduce(0) { $0 + $1.bytes },
             skippedPaths: skipped,
             freeSpaceBefore: freeBefore,
             freeSpaceAfter: diskMonitor.availableCapacityBytes()
         )
+        result.pathsWithoutRoomForUndo = withoutRoom
+        return result
     }
 
     private func remove(
@@ -316,6 +336,12 @@ public final class CleanerEngine: @unchecked Sendable {
                 entries.append(entry(path: path, bytes: entries.isEmpty ? bytes : 0, inTrash: inTrash, waitingAt: waitingAt))
             } catch {
                 firstError = firstError ?? error
+                // A delete that stops halfway, at a locked file say, still deleted
+                // something. That part belongs in the figures and in the log.
+                if paths.count == 1, fileManager.isRealDirectory(path) {
+                    let gone = bytes - sizeCalculator.reclaimableSize(at: path)
+                    if gone > 0 { entries.append(entry(path: path, bytes: gone)) }
+                }
             }
         }
         if entries.isEmpty, let firstError { throw firstError }
@@ -361,6 +387,9 @@ public final class CleanerEngine: @unchecked Sendable {
         if case SafetyError.inUse(_, let program) = error {
             return L10n.f("skip.inUse", "in use by %@", program)
         }
+        if case SafetyError.cannotTellWhatIsInUse = error {
+            return L10n.t("skip.cannotTell", "macOS did not say which files are in use")
+        }
         return (error as? SafetyError).map(String.init(describing:)) ?? error.localizedDescription
     }
 
@@ -372,6 +401,9 @@ public final class CleanerEngine: @unchecked Sendable {
     /// folder or in the user's Trash, and its destination must pass `SafetyValidator` for
     /// the target that cleaned it. A crafted or stale entry can neither pull files from
     /// elsewhere nor plant them outside the allowlist (say, in LaunchAgents).
+    ///
+    /// An item whose place is taken again goes to the Trash under its own name, where
+    /// somebody can still find it.
     @discardableResult
     public func restore(_ entries: [DeletionEntry]) -> RestoreResult {
         var restored = 0
@@ -398,6 +430,11 @@ public final class CleanerEngine: @unchecked Sendable {
                 }
                 restored += 1
             } catch {
+                if let source = entry.trashedPath, holdingArea.contains(source), access(source, F_OK) == 0,
+                   let named = try? holdingArea.rename(source, toNameOf: entry.path) {
+                    _ = try? trash(named)
+                    rmdir((named as NSString).deletingLastPathComponent)
+                }
                 failures.append((entry.path, Self.reason(error)))
             }
         }
@@ -415,9 +452,22 @@ public final class CleanerEngine: @unchecked Sendable {
         }
     }
 
-    /// Finish the cleans of an earlier run that quit while they could still be undone.
-    public func purgeLeftovers() {
-        holdingArea.removeAll()
+    /// Finish the cleans of an earlier run that ended while they could still be undone,
+    /// and get the holding folder ready.
+    public func purgeLeftovers(olderThan age: TimeInterval = 120) {
+        holdingArea.prepare()
+        holdingArea.removeLeftovers(olderThan: age)
+    }
+
+    /// The same as `purge`, for the moment Dusty quits: a separate process does the work,
+    /// so quitting does not have to wait for it.
+    public func purgeAfterQuit(_ entries: [DeletionEntry]) {
+        let parked = entries.compactMap(\.trashedPath).filter(holdingArea.contains)
+        guard !parked.isEmpty else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/rm")
+        process.arguments = ["-rf", "--"] + parked
+        try? process.run()
     }
 
     private func isInsideTrash(_ path: String) -> Bool {
@@ -540,6 +590,7 @@ extension SafetyError: CustomStringConvertible {
         case .pathTraversal(let p): return "Path traversal: \(p)"
         case .invalidPath(let p): return "Invalid path: \(p)"
         case .inUse(let p, let program): return "In use by \(program): \(p)"
+        case .cannotTellWhatIsInUse: return "Could not read which files are in use"
         }
     }
 }

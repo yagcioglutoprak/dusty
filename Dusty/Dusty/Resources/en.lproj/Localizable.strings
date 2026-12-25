@@ -334,3 +334,7 @@
 /* Dusty 3 */
 "target.partlyInUse" = "%1$@ more in use by %2$@";
 "hero.quitForMore" = "Quit %1$@ to clean %2$@ more.";
+
+/* Dusty 3 */
+"path.unknown" = "Dusty doesn’t know this one. Look inside before you tick it.";
+"confirm.noRoomForUndo" = "Your disk is so full that Dusty can’t keep these for 30 seconds. They are deleted at once.";

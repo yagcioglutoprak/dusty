@@ -27,8 +27,12 @@ public struct UsageSnapshot: Sendable {
     private let claims: [Claim]
     /// Bundle identifiers of running apps, with the name to show for each.
     private let runningApps: [String: String]
+    /// False when the process list could not be read. Nothing looks busy then, so nothing
+    /// may be deleted.
+    let isReliable: Bool
 
-    init(claims: [Claim], runningApps: [String: String]) {
+    init(claims: [Claim], runningApps: [String: String], isReliable: Bool = true) {
+        self.isReliable = isReliable
         self.claims = claims.sorted { $0.key < $1.key }
         self.runningApps = Dictionary(
             runningApps.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
@@ -98,9 +102,12 @@ public extension UsageSnapshot {
         var apps: [String: String] = [:]
         var bundles: [String: (id: String, name: String)?] = [:]
 
-        for pid in processIDs() {
-            guard let program = programPath(pid) else { continue }
-            var name = (program as NSString).lastPathComponent
+        let pids = processIDs()
+        for pid in pids {
+            // Empty when the program's file was replaced by an update while it runs. The
+            // process still has its files open, so it still counts.
+            let program = programPath(pid) ?? ""
+            var name = program.isEmpty ? processName(pid) : (program as NSString).lastPathComponent
             if program.hasPrefix("/System/") || program.hasPrefix("/usr/") || program.hasPrefix("/Library/Apple/") {
                 name = "macOS"
             }
@@ -132,7 +139,8 @@ public extension UsageSnapshot {
         }
         return UsageSnapshot(
             claims: claims.map { Claim(path: $0.key, program: $0.value) },
-            runningApps: apps
+            runningApps: apps,
+            isReliable: pids.contains(getpid())
         )
     }
 
@@ -148,6 +156,11 @@ public extension UsageSnapshot {
     private static func programPath(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? string(buffer) : nil
+    }
+
+    private static func processName(_ pid: pid_t) -> String {
+        var buffer = [CChar](repeating: 0, count: 256)
+        return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 ? string(buffer) : "macOS"
     }
 
     private static func openFiles(_ pid: pid_t) -> [String] {
@@ -196,8 +209,12 @@ public extension UsageSnapshot {
             guard index < size else { break }
             let start = index
             while index < size, buffer[index] != 0 { index += 1 }
-            if buffer[start] == UInt8(ascii: "/") {
-                paths.append(String(decoding: buffer[start..<index], as: UTF8.self))
+            // "/path" or "--user-data-dir=/path".
+            let argument = String(decoding: buffer[start..<index], as: UTF8.self)
+            if argument.hasPrefix("/") {
+                paths.append(argument)
+            } else if let range = argument.range(of: "=/") {
+                paths.append(String(argument[argument.index(after: range.lowerBound)...]))
             }
             index += 1
         }

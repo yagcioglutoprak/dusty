@@ -34,7 +34,7 @@ struct TargetRow: View {
     private var available: [ResolvedPath] { target.resolvedPaths.filter { $0.inUseBy == nil } }
 
     private var checkState: CheckState {
-        CheckState(selected: target.selectedCount, total: available.count)
+        CheckState(selected: target.selectedCount, total: available.filter { !$0.isUnknown || $0.isSelected }.count)
     }
 
     var body: some View {
@@ -48,9 +48,18 @@ struct TargetRow: View {
         .background(isHighlighted ? DustyTheme.dust.opacity(0.18) : .clear)
     }
 
+    /// Folders Dusty does not know are ticked one by one, after a look at them.
+    private func toggleAll() {
+        if available.allSatisfy({ $0.isUnknown && !$0.isSelected }) {
+            if !isExpanded { onToggleExpand() }
+        } else {
+            onSetAll(checkState != .on)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
-            Button { onSetAll(checkState != .on) } label: {
+            Button(action: toggleAll) {
                 DustyCheckbox(state: checkState)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
@@ -194,6 +203,9 @@ struct PathRow: View {
     private var remark: (text: String, tint: Color)? {
         if let program = path.inUseBy {
             return (L10n.f("target.inUse", "In use by %@", program), DustyTheme.warn)
+        }
+        if path.isUnknown {
+            return (L10n.t("path.unknown", "Dusty doesn’t know this one. Look inside before you tick it."), DustyTheme.warn)
         }
         if !path.keptPaths.isEmpty {
             return (L10n.f("path.keeps", "Keeps %d parts that are in use", path.keptPaths.count), DustyTheme.inkSoft)

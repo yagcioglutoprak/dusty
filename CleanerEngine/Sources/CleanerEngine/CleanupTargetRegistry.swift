@@ -16,37 +16,62 @@ public enum CleanupTargetRegistry {
         all.first { $0.id == id }
     }
 
-    /// Folders inside a target's root that the target itself must never delete, by
-    /// target ID. Keyed by ID rather than stored on `CleanupTarget`, so the rule holds
-    /// for any copy of the target.
-    public static let excludedSubpaths: [String: [String]] = [
-        // Model stores that live in ~/.cache: multi-gigabyte downloads somebody chose,
-        // not junk. huggingface also holds the login token. Only the opt-in
-        // ai-model-caches target clears models.
-        "xdg-cache": [
-            "~/.cache/huggingface",
-            "~/.cache/lm-studio",
-            "~/.cache/torch",
-            "~/.cache/whisper",
-            "~/.cache/gpt4all",
-            "~/.cache/modelscope",
-            "~/.cache/clip",
-            "~/.cache/kagglehub",
-            "~/.cache/chroma",
-            "~/.cache/pypoetry/virtualenvs",
-        ],
-        "user-caches": [
-            // Dusty's own cache holds an update while it installs.
-            "~/Library/Caches/sh.toprak.dusty",
-            // Poetry keeps the environments of real projects in its cache folder.
-            "~/Library/Caches/pypoetry/virtualenvs",
-        ],
-        // Command line tools installed with `dart pub global activate`.
-        "dart-pub-cache": [
-            "~/.pub-cache/bin",
-            "~/.pub-cache/global_packages",
-        ],
+    /// Real data that apps keep inside a cache folder. No target may take these, wherever
+    /// they turn up: they are compared by their real location, so a linked cache folder
+    /// changes nothing. A `*` may stand for part of a file name too.
+    ///
+    /// A target that names a folder in here itself (the opt-in AI models) can still clean
+    /// that folder.
+    public static let protectedSubpaths: [String] = modelStores + [
+        // Dusty's own cache holds an update while it installs.
+        "~/Library/Caches/sh.toprak.dusty",
+        // Unsaved documents after a crash.
+        "~/Library/Caches/Adobe*",
+        "~/Library/Caches/TemporaryItems",
+        "~/Library/Caches/Cleanup At Startup",
+        // Files that still wait to be uploaded.
+        "~/Library/Caches/rclone",
+        "~/.cache/rclone",
+        "~/Library/Caches/CloudKit",
+        "~/Library/Caches/com.apple.bird",
+        "~/Library/Caches/com.apple.cloudd",
+        "~/Library/Caches/com.apple.nsurlsessiond",
+        // An editor's own undo history of source files.
+        "~/Library/Caches/JetBrains/*/LocalHistory",
+        "~/Library/Caches/Google/AndroidStudio*/LocalHistory",
+        // Unstaged changes pre-commit puts aside while it runs.
+        "~/.cache/pre-commit/patch*",
+        // Browser profiles with logins.
+        "~/Library/Caches/ms-playwright-mcp",
+        "~/Library/Caches/ms-playwright/mcp-*",
+        "~/.cache/ms-playwright-mcp",
+        "~/.cache/ms-playwright/mcp-*",
+        "~/.cache/chrome-devtools-mcp",
+        // Local databases and memories of tools that run from a cache.
+        "~/Library/Caches/deno/*location_data",
+        "~/.npm/_npx/*/node_modules/@modelcontextprotocol/server-memory",
+        // Environments and tools that installed projects link to.
+        "~/Library/Caches/pypoetry/virtualenvs",
+        "~/.cache/pypoetry/virtualenvs",
+        "~/Library/Caches/org.R-project.R",
+        "~/.cache/R",
+        "~/Library/Caches/Coursier/jvm",
+        "~/Library/Caches/Coursier/arc",
+        "~/.pub-cache/credentials.json",
+        "~/.pub-cache/bin",
+        "~/.pub-cache/global_packages",
+        // Shell history, where some setups keep it.
+        "~/.cache/zsh",
+        "~/.cache/bash",
+        "~/.cache/fish",
     ]
+
+    /// Multi-gigabyte downloads somebody chose, not junk, and in some cases the login
+    /// token next to them. Most tools put these in ~/.cache, some in ~/Library/Caches.
+    private static let modelStores: [String] = [
+        "huggingface", "lm-studio", "torch", "whisper", "gpt4all", "modelscope", "clip",
+        "kagglehub", "chroma", "fastembed", "llama.cpp", "mlx", "nltk_data",
+    ].flatMap { ["~/.cache/" + $0, "~/Library/Caches/" + $0] }
 
     // MARK: - Level 1: Safe
 
@@ -204,7 +229,8 @@ public enum CleanupTargetRegistry {
             requiresAppBundleID: "us.zoom.xos"
         ),
         CleanupTarget(
-            // Media comes back from Telegram's cloud on demand. The App Store build
+            // Media comes back from Telegram's cloud on demand, except that of secret
+            // chats, which exists nowhere else. So nothing here is ticked. The App Store build
             // keeps one media cache per account in its group container, the telegram.org
             // build uses fixed folders under tdata. Chats and settings are never reached.
             id: "telegram-media-cache",
@@ -220,7 +246,8 @@ public enum CleanupTargetRegistry {
             deletesContentsNotDirectory: true,
             comeback: .download,
             requiresAppClosed: "Telegram",
-            requiresAppBundleID: "ru.keepcoder.Telegram"
+            requiresAppBundleID: "ru.keepcoder.Telegram",
+            requiresExplicitOptIn: true
         ),
     ]
 
@@ -273,18 +300,20 @@ public enum CleanupTargetRegistry {
             category: "Simulator",
             comeback: .never,
             action: .simctlDeleteUnavailable,
-            usesDynamicPaths: true
+            usesDynamicPaths: true,
+            // A simulator also counts as unavailable while another Xcode is selected, and
+            // the data inside it does not come back.
+            requiresExplicitOptIn: true
         ),
         CleanupTarget(
-            // _npx holds one folder per tool, and a tool started by npx runs from it.
+            // Only npm's own folders: some people install global tools into ~/.npm too.
             id: "npm-cache",
             displayName: "npm Cache",
             level: .developer,
-            pathTemplates: ["~/.npm"],
+            pathTemplates: ["~/.npm/_cacache", "~/.npm/_logs", "~/.npm/_prebuilds"],
             category: "Package Manager",
             deletesContentsNotDirectory: true,
-            comeback: .download,
-            inUseDepth: 2
+            comeback: .download
         ),
         CleanupTarget(
             id: "yarn-cache",
@@ -473,7 +502,8 @@ public enum CleanupTargetRegistry {
         ),
         CleanupTarget(
             // The cache folder command line tools share (pre-commit, gh and friends).
-            // The model stores some tools keep here are left out, see `excludedSubpaths`.
+            // The model stores some tools keep here are left out, see `protectedSubpaths`,
+            // and folders of tools Dusty does not know are not ticked, see `KnownCaches`.
             id: "xdg-cache",
             displayName: "Command Line Tool Caches",
             level: .developer,
@@ -635,6 +665,18 @@ public enum CleanupTargetRegistry {
             comeback: .never,
             requiresIndividualSelection: true,
             respectsLogAgeThreshold: true
+        ),
+        CleanupTarget(
+            // One folder per tool. A tool runs right out of here and may keep files of its
+            // own beside its code, so each one is a separate choice.
+            id: "npx-tools",
+            displayName: "npx Tools",
+            level: .deep,
+            pathTemplates: ["~/.npm/_npx"],
+            category: "Package Manager",
+            deletesContentsNotDirectory: true,
+            comeback: .download,
+            requiresIndividualSelection: true
         ),
         CleanupTarget(
             // Models are multi-gigabyte downloads somebody chose: strictly opt-in.

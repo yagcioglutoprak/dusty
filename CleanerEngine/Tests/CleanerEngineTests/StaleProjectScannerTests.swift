@@ -37,7 +37,8 @@ final class StaleProjectScannerTests: XCTestCase {
         fileManager.createFile(atPath: project.appendingPathComponent(marker).path, contents: Data("{}".utf8))
         fileManager.createFile(atPath: artifactDir.appendingPathComponent("blob.bin").path, contents: Data(count: 128))
         let stamp = now.addingTimeInterval(-Double(ageDays) * day)
-        for path in [project.appendingPathComponent(marker).path, artifactDir.path, project.path] {
+        for path in [project.appendingPathComponent(marker).path, artifactDir.appendingPathComponent("blob.bin").path,
+                     artifactDir.path, project.path] {
             try fileManager.setAttributes([.modificationDate: stamp], ofItemAtPath: path)
         }
         return artifactDir
@@ -78,13 +79,20 @@ final class StaleProjectScannerTests: XCTestCase {
         XCTAssertTrue(scan().isEmpty, "A fresh .git/index means someone is working here")
     }
 
-    func testArtifactChurnAloneDoesNotCountAsActivity() throws {
-        // The artifact dir was touched yesterday (package manager, indexer), but
-        // no project file was: still stale.
-        let artifact = try makeProject("indexer-victim", ageDays: 90)
+    func testAFreshInstallKeepsAnOldProject() throws {
+        // No source file changed for months, but somebody ran `npm install` yesterday.
+        let artifact = try makeProject("back-on-it", ageDays: 90)
         try fileManager.setAttributes([.modificationDate: now.addingTimeInterval(-day)],
                                       ofItemAtPath: artifact.path)
-        XCTAssertEqual(scan().map(\.path), [artifact.path])
+        XCTAssertTrue(scan().isEmpty)
+    }
+
+    func testASourceFolderWithTheNameOfABuildFolderCountsAsSource() throws {
+        let artifact = try makeProject("vue-app", ageDays: 90)
+        let scripts = artifact.deletingLastPathComponent().appendingPathComponent("build")
+        try fileManager.createDirectory(at: scripts, withIntermediateDirectories: true)
+        try Data("edited today".utf8).write(to: scripts.appendingPathComponent("webpack.conf.js"))
+        XCTAssertTrue(scan().isEmpty, "Hand-written build scripts are source")
     }
 
     func testDirectoryNamedTargetWithoutCargoTomlIsNeverOffered() throws {
@@ -184,8 +192,11 @@ final class StaleProjectScannerTests: XCTestCase {
     func testAFolderNamedVenvHasToBeOne() throws {
         let artifact = try makeProject("python-app", marker: "requirements.txt", artifact: "venv", ageDays: 90)
         XCTAssertTrue(scan().isEmpty, "No pyvenv.cfg: somebody's own folder")
-        fileManager.createFile(atPath: artifact.appendingPathComponent("pyvenv.cfg").path, contents: Data())
-        try fileManager.setAttributes([.modificationDate: now.addingTimeInterval(-90 * day)], ofItemAtPath: artifact.path)
+        let config = artifact.appendingPathComponent("pyvenv.cfg")
+        fileManager.createFile(atPath: config.path, contents: Data())
+        for path in [config.path, artifact.path] {
+            try fileManager.setAttributes([.modificationDate: now.addingTimeInterval(-90 * day)], ofItemAtPath: path)
+        }
         XCTAssertEqual(scan().map(\.path), [artifact.path])
     }
 

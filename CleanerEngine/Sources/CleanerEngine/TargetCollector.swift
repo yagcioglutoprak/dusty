@@ -7,6 +7,7 @@ struct TargetCollector: @unchecked Sendable {
         var path: String
         var displayName: String
         var isSelected: Bool
+        var isUnknown = false
         var inUseBy: String?
         var keptPaths: [String] = []
         /// Known already, or not a path on disk: nothing to measure.
@@ -114,10 +115,13 @@ struct TargetCollector: @unchecked Sendable {
 
     private func candidate(for path: String, target: CleanupTarget) -> Candidate {
         let (program, kept) = occupancy(of: path, target: target)
+        let name = (path as NSString).lastPathComponent
+        let isKnown = KnownCaches.recognizes(name, in: target)
         var candidate = Candidate(
             path: path,
-            displayName: (path as NSString).lastPathComponent,
-            isSelected: !target.needsUserSelection,
+            displayName: name,
+            isSelected: !target.needsUserSelection && isKnown,
+            isUnknown: !isKnown,
             inUseBy: program,
             keptPaths: kept
         )
@@ -155,6 +159,11 @@ struct TargetCollector: @unchecked Sendable {
             real = ChromiumAppCaches.appFolder(
                 of: real, in: Paths.resolved(validator.expandPath("~/Library/Application Support")))
         }
+        if target.id == "stale-project-artifacts" {
+            // An editor or a server works in the project, not in its node_modules.
+            real = Paths.resolved(StaleProjectScanner.project(
+                of: path, scanRoots: target.pathTemplates.map(validator.expandPath)))
+        }
         guard let program = usage.program(using: real) else { return (nil, []) }
         guard target.inUseDepth > 1, fileManager.isRealDirectory(path) else { return (program, []) }
 
@@ -172,7 +181,7 @@ struct TargetCollector: @unchecked Sendable {
                 path: artifact.path,
                 displayName: "\(artifact.projectName)/\(artifact.artifactName)",
                 isSelected: false,
-                inUseBy: usage.program(using: Paths.resolved(artifact.path)),
+                inUseBy: occupancy(of: artifact.path, target: collection.target).program,
                 lastUsed: artifact.lastActivity
             ))
         }

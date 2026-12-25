@@ -12,7 +12,6 @@ enum DeviceSupport {
     /// symbols while it drops those of the phone on the desk.
     static func outdated(in names: [String]) -> [String] {
         var newest: [String: (name: String, version: [Int])] = [:]
-        var outdated: [String] = []
         for name in names.sorted() {
             guard let (model, version) = parse(name) else { continue }
             guard let known = newest[model] else {
@@ -20,13 +19,15 @@ enum DeviceSupport {
                 continue
             }
             if known.version.lexicographicallyPrecedes(version) {
-                outdated.append(known.name)
                 newest[model] = (name, version)
-            } else {
-                outdated.append(name)
             }
         }
-        return outdated.sorted()
+        // A beta and its release share a version number; the name does not say which one a
+        // device runs, so both stay.
+        return names.filter { name in
+            guard let (model, version) = parse(name), let latest = newest[model] else { return false }
+            return version.lexicographicallyPrecedes(latest.version)
+        }.sorted()
     }
 
     /// Nil for a name that does not end in a version, which is then never offered.

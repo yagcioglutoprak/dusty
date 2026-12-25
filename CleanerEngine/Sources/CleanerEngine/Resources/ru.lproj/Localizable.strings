@@ -26,7 +26,7 @@
 "target.zoom-updates" = "Установщики обновлений Zoom";
 "about.zoom-updates" = "Установщики обновлений Zoom, которые уже установлены.";
 "target.telegram-media-cache" = "Кэш медиафайлов Telegram";
-"about.telegram-media-cache" = "Фото и видео из ваших чатов. Telegram скачает их снова, когда вы их откроете.";
+"about.telegram-media-cache" = "Фото и видео из ваших чатов. Telegram скачает их снова, кроме тех, что из секретных чатов.";
 "target.xcode-derived-data" = "DerivedData Xcode";
 "about.xcode-derived-data" = "То, что Xcode собрал из ваших проектов. Следующая сборка каждого займёт больше времени.";
 "target.xcode-previews" = "Предпросмотры SwiftUI в Xcode";
@@ -36,7 +36,7 @@
 "target.core-simulator-caches" = "Кэши симулятора";
 "about.core-simulator-caches" = "Файлы, с которыми симуляторы запускаются быстрее.";
 "target.simulator-unavailable" = "Недоступные симуляторы";
-"about.simulator-unavailable" = "Симуляторы для версий iOS, которые этот Xcode уже не запускает.";
+"about.simulator-unavailable" = "Симуляторы, которые этот Xcode не может запустить, вместе с приложениями и данными в них.";
 "target.npm-cache" = "Кэш npm";
 "about.npm-cache" = "Пакеты, которые npm уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.yarn-cache" = "Кэш Yarn";
@@ -103,6 +103,8 @@
 "about.old-simulators" = "Симулированные устройства вместе с приложениями и данными в них.";
 "target.diagnostic-logs" = "Отчёты о сбоях";
 "about.diagnostic-logs" = "Отчёты о сбоях приложений старше заданного возраста.";
+"target.npx-tools" = "Инструменты npx";
+"about.npx-tools" = "Инструменты, запущенные через npx. npx скачает их снова, но некоторые хранят здесь настройки или данные.";
 "target.ollama-models" = "Модели Ollama";
 "about.ollama-models" = "Модели, скачанные через Ollama. Каждую придётся качать снова, это несколько гигабайт.";
 "target.ai-model-caches" = "ИИ-модели";
@@ -122,6 +124,7 @@
 "level.developer.subtitle" = "Скачается или соберётся снова, когда понадобится.";
 "level.deep.subtitle" = "Крупные вещи, о которых судить вам.";
 "docker.prune.item" = "Неиспользуемые образы, кэш сборки и остановленные контейнеры";
+"skip.cannotTell" = "macOS не сообщила, какие файлы используются";
 "skip.inUse" = "используется: %@";
 "advisory.orphan.title" = "%@: остались данные";
 "advisory.orphan.detail" = "Похоже, %1$@ больше не установлен, но %2$@ его данных всё ещё здесь.";

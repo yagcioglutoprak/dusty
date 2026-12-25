@@ -25,12 +25,17 @@ public enum RoomPlanner {
     static let maxSuggestions = 5
     static let trashAgeDays = 30.0
 
-    public static func plan(goal: Int64, in scan: FullScanResult, now: Date = Date()) -> Plan {
+    /// Without a person to look at the list (`dusty free --yes`), pass
+    /// `includingManualPicks: false`: targets that need a pick by hand are then left out.
+    public static func plan(
+        goal: Int64, in scan: FullScanResult, now: Date = Date(), includingManualPicks: Bool = true
+    ) -> Plan {
         var candidates: [(item: ResolvedPath, regret: Int)] = []
         var byHand: [ResolvedPath] = []
         for result in scan.targetResults {
             for item in result.resolvedPaths where item.inUseBy == nil && item.estimatedBytes > 0 {
-                if let regret = regret(item, of: result.target, now: now) {
+                if includingManualPicks || !result.target.needsUserSelection,
+                   let regret = regret(item, of: result.target, now: now) {
                     candidates.append((item, regret))
                 } else {
                     byHand.append(item)
@@ -78,7 +83,7 @@ public enum RoomPlanner {
 
     /// How much somebody would mind, from 0. Nil when only a person can decide.
     static func regret(_ item: ResolvedPath, of target: CleanupTarget, now: Date) -> Int? {
-        guard !target.requiresExplicitOptIn else { return nil }
+        guard !target.requiresExplicitOptIn, !item.isUnknown else { return nil }
         let idleDays = item.lastModified.map { now.timeIntervalSince($0) / 86400 } ?? 0
         switch target.comeback {
         case .byItself: return 0

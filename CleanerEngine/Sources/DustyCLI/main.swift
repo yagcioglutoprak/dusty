@@ -215,7 +215,7 @@ func runClean(engine: CleanerEngine, level: CleanupLevel, args: ParsedArgs) asyn
 func runFree(engine: CleanerEngine, amount: Int64, args: ParsedArgs) async -> Int32 {
     let scan = await engine.scan(progress: progressPrinter(json: args.json))
     clearProgress(json: args.json)
-    let plan = RoomPlanner.plan(goal: amount, in: scan)
+    let plan = RoomPlanner.plan(goal: amount, in: scan, includingManualPicks: false)
     let items = scan.targetResults.flatMap(\.resolvedPaths).filter { plan.picked.contains($0.id) }
     if !args.json && !plan.isEnough {
         print("Dusty can pick \(formatBytes(plan.pickedBytes)) on its own, \(formatBytes(plan.missingBytes)) short of \(formatBytes(amount)).")
