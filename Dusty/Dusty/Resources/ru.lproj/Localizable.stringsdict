@@ -2,86 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>confirm.fromLevel</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента, уровень «%2$@»</string>
-			<key>many</key>
-			<string>%d элементов, уровень «%2$@»</string>
-			<key>one</key>
-			<string>%d элемент, уровень «%2$@»</string>
-			<key>other</key>
-			<string>%d элемента, уровень «%2$@»</string>
-		</dict>
-	</dict>
-	<key>confirm.showItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>Показать все %d элемента</string>
-			<key>many</key>
-			<string>Показать все %d элементов</string>
-			<key>one</key>
-			<string>Показать %d элемент</string>
-			<key>other</key>
-			<string>Показать все %d элемента</string>
-		</dict>
-	</dict>
-	<key>home.level.noneSelected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента · выберите, что удалить</string>
-			<key>many</key>
-			<string>%d элементов · выберите, что удалить</string>
-			<key>one</key>
-			<string>%d элемент · выберите, что удалить</string>
-			<key>other</key>
-			<string>%d элемента · выберите, что удалить</string>
-		</dict>
-	</dict>
-	<key>home.level.selected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента · выбрано %2$@</string>
-			<key>many</key>
-			<string>%d элементов · выбрано %2$@</string>
-			<key>one</key>
-			<string>%d элемент · выбрано %2$@</string>
-			<key>other</key>
-			<string>%d элемента · выбрано %2$@</string>
-		</dict>
-	</dict>
 	<key>insights.horizon.days</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -162,66 +82,6 @@
 			<string>Очищено %d элемента</string>
 		</dict>
 	</dict>
-	<key>level.alsoChecked</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@places@</string>
-		<key>places</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>Проверено ещё %d места, там нечего очищать.</string>
-			<key>many</key>
-			<string>Проверено ещё %d мест, там нечего очищать.</string>
-			<key>one</key>
-			<string>Проверено ещё %d место, там нечего очищать.</string>
-			<key>other</key>
-			<string>Проверено ещё %d места, там нечего очищать.</string>
-		</dict>
-	</dict>
-	<key>level.bar.items</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента, можно вернуть несколько секунд</string>
-			<key>many</key>
-			<string>%d элементов, можно вернуть несколько секунд</string>
-			<key>one</key>
-			<string>%d элемент, можно вернуть несколько секунд</string>
-			<key>other</key>
-			<string>%d элемента, можно вернуть несколько секунд</string>
-		</dict>
-	</dict>
-	<key>level.blocking</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@apps@</string>
-		<key>apps</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%2$@ открыты, поэтому их кэши пропущены. Закройте их, чтобы включить.</string>
-			<key>many</key>
-			<string>%2$@ открыты, поэтому их кэши пропущены. Закройте их, чтобы включить.</string>
-			<key>one</key>
-			<string>%2$@ открыт, поэтому его кэш пропущен. Закройте его, чтобы включить.</string>
-			<key>other</key>
-			<string>%2$@ открыты, поэтому их кэши пропущены. Закройте их, чтобы включить.</string>
-		</dict>
-	</dict>
 	<key>level.empty.body</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -242,244 +102,24 @@
 			<string>Dusty проверил %d места на этом уровне и не нашёл ничего лишнего.</string>
 		</dict>
 	</dict>
-	<key>level.subtitle</key>
+	<key>level.small</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Найдено %1$@ · %2$#@items@</string>
-		<key>items</key>
+		<string>%#@n@</string>
+		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>few</key>
-			<string>%d элемента</string>
+			<string>Ещё %d мелкие вещи</string>
 			<key>many</key>
-			<string>%d элементов</string>
+			<string>Ещё %d мелких вещей</string>
 			<key>one</key>
-			<string>%d элемент</string>
+			<string>Ещё %d мелкая вещь</string>
 			<key>other</key>
-			<string>%d элемента</string>
-		</dict>
-	</dict>
-	<key>panel.footer.lifetime</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$@ %2$#@cleans@</string>
-		<key>cleans</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>освобождено за всё время · %d очистки</string>
-			<key>many</key>
-			<string>освобождено за всё время · %d очисток</string>
-			<key>one</key>
-			<string>освобождено за всё время · %d очистка</string>
-			<key>other</key>
-			<string>освобождено за всё время · %d очистки</string>
-		</dict>
-	</dict>
-	<key>result.skipped.hide</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d пропущено, нажмите, чтобы скрыть</string>
-			<key>many</key>
-			<string>%d пропущено, нажмите, чтобы скрыть</string>
-			<key>one</key>
-			<string>%d пропущен, нажмите, чтобы скрыть</string>
-			<key>other</key>
-			<string>%d пропущено, нажмите, чтобы скрыть</string>
-		</dict>
-	</dict>
-	<key>result.skipped.show</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d пропущено, нажмите, чтобы показать</string>
-			<key>many</key>
-			<string>%d пропущено, нажмите, чтобы показать</string>
-			<key>one</key>
-			<string>%d пропущен, нажмите, чтобы показать</string>
-			<key>other</key>
-			<string>%d пропущено, нажмите, чтобы показать</string>
-		</dict>
-	</dict>
-	<key>settings.autoScanInterval</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@hours@</string>
-		<key>hours</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>Каждые %d часа</string>
-			<key>many</key>
-			<string>Каждые %d часов</string>
-			<key>one</key>
-			<string>Каждый %d час</string>
-			<key>other</key>
-			<string>Каждые %d часа</string>
-		</dict>
-	</dict>
-	<key>settings.value.days</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@days@</string>
-		<key>days</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d дня</string>
-			<key>many</key>
-			<string>%d дней</string>
-			<key>one</key>
-			<string>%d день</string>
-			<key>other</key>
-			<string>%d дня</string>
-		</dict>
-	</dict>
-	<key>target.a11y.hideItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>Скрыть %d элемента, %2$@</string>
-			<key>many</key>
-			<string>Скрыть %d элементов, %2$@</string>
-			<key>one</key>
-			<string>Скрыть %d элемент, %2$@</string>
-			<key>other</key>
-			<string>Скрыть %d элемента, %2$@</string>
-		</dict>
-	</dict>
-	<key>target.a11y.showItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>Показать %d элемента, %2$@</string>
-			<key>many</key>
-			<string>Показать %d элементов, %2$@</string>
-			<key>one</key>
-			<string>Показать %d элемент, %2$@</string>
-			<key>other</key>
-			<string>Показать %d элемента, %2$@</string>
-		</dict>
-	</dict>
-	<key>target.items</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента</string>
-			<key>many</key>
-			<string>%d элементов</string>
-			<key>one</key>
-			<string>%d элемент</string>
-			<key>other</key>
-			<string>%d элемента</string>
-		</dict>
-	</dict>
-	<key>target.noneSelected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента · ничего не выбрано</string>
-			<key>many</key>
-			<string>%d элементов · ничего не выбрано</string>
-			<key>one</key>
-			<string>%d элемент · ничего не выбрано</string>
-			<key>other</key>
-			<string>%d элемента · ничего не выбрано</string>
-		</dict>
-	</dict>
-	<key>target.partial</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$d из %2$#@items@ · %3$@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элементов</string>
-			<key>many</key>
-			<string>%d элементов</string>
-			<key>one</key>
-			<string>%d элемента</string>
-			<key>other</key>
-			<string>%d элемента</string>
-		</dict>
-	</dict>
-	<key>target.pickByHand</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d элемента · выбор вручную</string>
-			<key>many</key>
-			<string>%d элементов · выбор вручную</string>
-			<key>one</key>
-			<string>%d элемент · выбор вручную</string>
-			<key>other</key>
-			<string>%d элемента · выбор вручную</string>
+			<string>Ещё %d мелкой вещи</string>
 		</dict>
 	</dict>
 	<key>memory.apps.showAll</key>
@@ -522,6 +162,26 @@
 			<string>%d приложения, каждое может попросить сохранить</string>
 		</dict>
 	</dict>
+	<key>memory.confirm.action</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>Завершить %d</string>
+			<key>many</key>
+			<string>Завершить %d</string>
+			<key>one</key>
+			<string>Завершить %d</string>
+			<key>other</key>
+			<string>Завершить %d</string>
+		</dict>
+	</dict>
 	<key>memory.confirm.title</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -542,7 +202,7 @@
 			<string>Завершить %d приложения?</string>
 		</dict>
 	</dict>
-	<key>memory.confirm.action</key>
+	<key>memory.names.more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -553,13 +213,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>few</key>
-			<string>Завершить %d</string>
+			<string>ещё %d</string>
 			<key>many</key>
-			<string>Завершить %d</string>
+			<string>ещё %d</string>
 			<key>one</key>
-			<string>Завершить %d</string>
+			<string>ещё %d</string>
 			<key>other</key>
-			<string>Завершить %d</string>
+			<string>ещё %d</string>
 		</dict>
 	</dict>
 	<key>memory.row.processes</key>
@@ -582,24 +242,124 @@
 			<string>%d процесса</string>
 		</dict>
 	</dict>
-	<key>memory.names.more</key>
+	<key>path.keeps</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
+		<string>%#@n@</string>
+		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>few</key>
-			<string>ещё %d</string>
+			<string>Оставит %d части, которые используются</string>
 			<key>many</key>
-			<string>ещё %d</string>
+			<string>Оставит %d частей, которые используются</string>
 			<key>one</key>
-			<string>ещё %d</string>
+			<string>Оставит %d часть, которая используется</string>
 			<key>other</key>
-			<string>ещё %d</string>
+			<string>Оставит %d части, которые используются</string>
+		</dict>
+	</dict>
+	<key>result.skipped</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d элемента остались</string>
+			<key>many</key>
+			<string>%d элементов осталось</string>
+			<key>one</key>
+			<string>%d элемент остался</string>
+			<key>other</key>
+			<string>%d элемента осталось</string>
+		</dict>
+	</dict>
+	<key>room.andMore</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@, %2$@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>и ещё %d поменьше</string>
+			<key>many</key>
+			<string>и ещё %d поменьше</string>
+			<key>one</key>
+			<string>и ещё %d поменьше</string>
+			<key>other</key>
+			<string>и ещё %d поменьше</string>
+		</dict>
+	</dict>
+	<key>settings.autoScanInterval</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@hours@</string>
+		<key>hours</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>Каждые %d часа</string>
+			<key>many</key>
+			<string>Каждые %d часов</string>
+			<key>one</key>
+			<string>Каждый %d час</string>
+			<key>other</key>
+			<string>Каждые %d часа</string>
+		</dict>
+	</dict>
+	<key>settings.value.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@days@</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d дня</string>
+			<key>many</key>
+			<string>%d дней</string>
+			<key>one</key>
+			<string>%d день</string>
+			<key>other</key>
+			<string>%d дня</string>
+		</dict>
+	</dict>
+	<key>target.refills</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>Снова заполнилось через %d дня после очистки</string>
+			<key>many</key>
+			<string>Снова заполнилось через %d дней после очистки</string>
+			<key>one</key>
+			<string>Снова заполнилось через %d день после очистки</string>
+			<key>other</key>
+			<string>Снова заполнилось через %d дня после очистки</string>
 		</dict>
 	</dict>
 </dict>

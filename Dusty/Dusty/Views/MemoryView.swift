@@ -39,10 +39,10 @@ extension MemorySnapshot {
         guard totalBytes > 0 else { return [] }
         let share = { (bytes: Int64) in Double(bytes) / Double(totalBytes) }
         return [
-            CapacityBar.Segment(id: "app", fraction: share(appBytes), color: DustyTheme.memory),
-            CapacityBar.Segment(id: "wired", fraction: share(wiredBytes), color: DustyTheme.usedSpace),
+            CapacityBar.Segment(id: "app", fraction: share(appBytes), color: DustyTheme.memoryApps),
+            CapacityBar.Segment(id: "wired", fraction: share(wiredBytes), color: DustyTheme.memorySystem),
             CapacityBar.Segment(id: "compressed", fraction: share(compressedBytes), color: DustyTheme.memoryCompressed),
-            CapacityBar.Segment(id: "cached", fraction: share(cachedFilesBytes), color: DustyTheme.memory.opacity(0.3)),
+            CapacityBar.Segment(id: "cached", fraction: share(cachedFilesBytes), color: DustyTheme.memoryCached),
         ]
     }
 }
@@ -72,54 +72,42 @@ enum MemoryText {
 
 // MARK: - Home card
 
-/// Memory on the home screen, right under the disk: how much is in use, how
-/// hard macOS is working for it, and, when idle apps are sitting on some of it,
-/// a Free up button that goes straight to the confirmation. The rest of the
-/// card opens the memory screen.
+/// Memory on the home screen: how much is in use, how hard macOS is working for it, and,
+/// when idle apps are sitting on some of it, a button that goes straight to the
+/// confirmation. The rest of the card opens the memory screen.
 struct MemoryCard: View {
     @ObservedObject var memory: MemoryModel
     let onOpen: () -> Void
     let onFreeUp: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(
-                title: L10n.t("memory.title", "Memory"),
-                detail: memory.snapshot.map { L10n.f("memory.card.total", "%@ RAM", Bytes.memory($0.totalBytes)) }
-            )
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: L10n.t("memory.title", "Memory"))
+            VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 12) {
-                    Button(action: onOpen) {
-                        HStack(spacing: 12) {
-                            IconTile(symbol: "memorychip", tint: DustyTheme.memory, size: 30)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(headline)
-                                    .font(.body.weight(.semibold))
-                                    .monospacedDigit()
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                detail
-                            }
-                            Spacer(minLength: 4)
-                        }
-                        .contentShape(Rectangle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(headline)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DustyTheme.ink)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        detail
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint(L10n.t("memory.card.hint", "Shows the apps using the most memory"))
+                    Spacer(minLength: 4)
                     trailing
                 }
                 if let snapshot = memory.snapshot {
                     CapacityBar(segments: snapshot.barSegments, height: 6)
-                        .padding(.leading, 42)
                         .accessibilityHidden(true)
-                        .onTapGesture(perform: onOpen)
                 }
             }
-            .padding(.leading, 13)
-            .padding(.trailing, 14)
-            .padding(.vertical, 11)
+            .padding(14)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpen)
             .dustyCard()
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(.default, onOpen)
         }
     }
 
@@ -133,74 +121,37 @@ struct MemoryCard: View {
         let idle = memory.suggestedApps
         if !idle.isEmpty {
             Text(L10n.f("memory.card.idleApps", "Not used lately: %@", MemoryText.names(idle.map(\.name))))
-                .font(.caption)
-                .foregroundStyle(DustyTheme.memory)
+                .font(.system(size: 11.5))
+                .foregroundStyle(DustyTheme.inkSoft)
                 .lineLimit(1)
         } else if let snapshot = memory.snapshot {
             Text(snapshot.swapUsedBytes >= 512 * 1_048_576
                  ? L10n.f("memory.card.withSwap", "%1$@ · %2$@ swap", snapshot.pressure.sentence,
                           Bytes.memory(snapshot.swapUsedBytes))
                  : snapshot.pressure.sentence)
-                .font(.caption)
-                .foregroundStyle(snapshot.pressure == .normal ? Color.secondary : snapshot.pressure.tint)
+                .font(.system(size: 11.5))
+                .foregroundStyle(snapshot.pressure == .normal ? DustyTheme.inkSoft : snapshot.pressure.tint)
                 .lineLimit(1)
         }
     }
 
-    /// Free up when there is something to free, otherwise the usage ring.
     @ViewBuilder private var trailing: some View {
         if memory.isQuitting {
-            Spinner(tint: DustyTheme.memory, size: 14)
+            Spinner(size: 14)
         } else if memory.suggestedBytes > 0 {
             Button(action: onFreeUp) {
-                HStack(spacing: 5) {
-                    Image(systemName: "wind")
-                    Text(L10n.f("memory.hero.free", "Free up %@", Bytes.memory(memory.suggestedBytes)))
-                        .monospacedDigit()
-                }
+                Text(L10n.f("memory.hero.free", "Free up %@", Bytes.memory(memory.suggestedBytes)))
+                    .monospacedDigit()
             }
-            .buttonStyle(DustyPrimaryButtonStyle(tint: DustyTheme.memorySolid, compact: true))
+            .buttonStyle(DustySecondaryButtonStyle())
             .fixedSize()
             .help(L10n.t("memory.card.freeHelp", "Quit the apps you have not used lately. Dusty lists them and asks first."))
         } else {
-            Button(action: onOpen) {
-                HStack(spacing: 10) {
-                    if let snapshot = memory.snapshot {
-                        UsageRing(fraction: snapshot.usedFraction, tint: snapshot.pressure.tint)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DustyTheme.faint)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHidden(true)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(DustyTheme.faint)
+                .accessibilityHidden(true)
         }
-    }
-}
-
-/// A small ring with the share of memory in use.
-private struct UsageRing: View {
-    let fraction: Double
-    let tint: Color
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(DustyTheme.inset, lineWidth: 3.5)
-            Circle()
-                .trim(from: 0, to: CGFloat(min(1, max(0, fraction))))
-                .stroke(tint, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(MemoryText.percent(fraction))
-                .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 3)
-        }
-        .frame(width: 34, height: 34)
-        .animation(DustyTheme.revealSpring, value: fraction)
-        .accessibilityHidden(true)
     }
 }
 
@@ -233,7 +184,6 @@ struct MemoryView: View {
                         withAnimation(.easeOut(duration: 0.15)) { memory.clearSelection() }
                     }
                     .buttonStyle(DustySecondaryButtonStyle())
-                    .font(.caption.weight(.semibold))
                 }
             }
             Hairline()
@@ -241,12 +191,7 @@ struct MemoryView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     MemoryHeroCard(memory: memory, settings: settings)
                     if let error = memory.errorMessage {
-                        InlineBanner(
-                            symbol: "exclamationmark.circle.fill",
-                            tint: DustyTheme.danger,
-                            title: error,
-                            onDismiss: { memory.errorMessage = nil }
-                        )
+                        InlineBanner(tint: DustyTheme.danger, title: error, onDismiss: { memory.errorMessage = nil })
                     }
                     appsSection
                     if !memory.backgroundProcesses.isEmpty {
@@ -254,7 +199,7 @@ struct MemoryView: View {
                     }
                     Text(L10n.t("memory.footnote",
                                 "Dusty quits apps the way ⌘Q does and never force quits. It doesn’t run purge either: macOS already hands cached memory back the moment an app needs it."))
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(DustyTheme.faint)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -287,18 +232,18 @@ struct MemoryView: View {
             )
             if !memory.hasLoadedApps {
                 HStack(spacing: 8) {
-                    Spinner(tint: DustyTheme.memory, size: 13)
+                    Spinner(size: 13)
                     Text(L10n.t("memory.apps.loading", "Measuring apps…"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(DustyTheme.inkSoft)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 22)
                 .dustyCard()
             } else if memory.apps.isEmpty {
                 Text(L10n.t("memory.apps.none", "No apps are open."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(DustyTheme.inkSoft)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 22)
                     .dustyCard()
@@ -327,7 +272,7 @@ struct MemoryView: View {
                             Text(showsAll
                                  ? L10n.t("memory.apps.showFewer", "Show fewer")
                                  : L10n.f("memory.apps.showAll", "Show all %d apps", memory.apps.count))
-                                .font(.caption.weight(.semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 9)
                         }
@@ -348,21 +293,21 @@ struct MemoryView: View {
             VStack(spacing: 0) {
                 ForEach(Array(memory.backgroundProcesses.enumerated()), id: \.element.id) { index, process in
                     HStack(spacing: 11) {
-                        IconTile(symbol: "terminal", tint: DustyTheme.usedSpace, size: 26, style: .soft)
+                        IconTile(symbol: "terminal", size: 26)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(process.name)
-                                .font(.subheadline)
+                                .font(.system(size: 13))
                                 .lineLimit(1)
                             Text((process.id as NSString).abbreviatingWithTildeInPath)
-                                .font(.caption)
+                                .font(.system(size: 11.5))
                                 .foregroundStyle(DustyTheme.faint)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
                         Spacer(minLength: 8)
                         Text(Bytes.memory(process.footprintBytes))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13).monospacedDigit())
+                            .foregroundStyle(DustyTheme.inkSoft)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -376,7 +321,7 @@ struct MemoryView: View {
             .dustyCard()
             Text(L10n.t("memory.background.note",
                         "These are not apps, so Dusty leaves them alone. Stop them where you started them."))
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .foregroundStyle(DustyTheme.faint)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
@@ -388,45 +333,30 @@ struct MemoryView: View {
     private var bottomBar: some View {
         let bytes = memory.selectedBytes
         let count = memory.selectedApps.count
-        return VStack(spacing: 0) {
-            Hairline()
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(bytes > 0
-                         ? L10n.f("level.bar.selected", "%@ selected", Bytes.memory(bytes))
-                         : L10n.t("level.bar.nothing", "Nothing selected"))
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .contentTransition(.numericText())
-                    Text(count > 0
-                         ? L10n.f("memory.bar.apps", "%d apps, each can ask to save first", count)
-                         : L10n.t("memory.bar.pick", "Tick the apps you want to quit"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 8)
-                Button {
-                    memory.requestQuit()
-                } label: {
-                    HStack(spacing: 6) {
-                        if memory.isQuitting {
-                            Spinner(tint: .white, size: 12)
-                            Text(L10n.t("memory.quitting", "Quitting…"))
-                        } else {
-                            Image(systemName: "power")
-                            Text(L10n.t("memory.quit", "Quit"))
-                        }
+        return ActionBar(
+            title: bytes > 0
+                ? L10n.f("level.bar.selected", "%@ selected", Bytes.memory(bytes))
+                : L10n.t("level.bar.nothing", "Nothing selected"),
+            detail: count > 0
+                ? L10n.f("memory.bar.apps", "%d apps, each can ask to save first", count)
+                : L10n.t("memory.bar.pick", "Tick the apps you want to quit")
+        ) {
+            Button {
+                memory.requestQuit()
+            } label: {
+                HStack(spacing: 6) {
+                    if memory.isQuitting {
+                        Spinner(size: 12)
+                        Text(L10n.t("memory.quitting", "Quitting…"))
+                    } else {
+                        Text(L10n.t("memory.quit", "Quit"))
                     }
                 }
-                .buttonStyle(DustyPrimaryButtonStyle(tint: DustyTheme.memorySolid, compact: true))
-                .disabled(count == 0 || memory.isQuitting)
-                .accessibilityLabel(L10n.t("memory.a11y.quitSelected", "Quit the selected apps"))
             }
-            .padding(.horizontal, DustyTheme.gutter)
-            .frame(height: 58)
+            .buttonStyle(DustyPrimaryButtonStyle(compact: true))
+            .disabled(count == 0 || memory.isQuitting)
+            .accessibilityLabel(L10n.t("memory.a11y.quitSelected", "Quit the selected apps"))
         }
-        .background(DustyTheme.canvas)
     }
 }
 
@@ -453,25 +383,16 @@ private struct MemoryHeroCard: View {
     @ViewBuilder private var usage: some View {
         if let snapshot = memory.snapshot {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    Image(systemName: "memorychip")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(L10n.t("memory.hero.label", "Physical memory"))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer()
-                    StatusPill(text: snapshot.pressure.label, tint: snapshot.pressure.tint)
-                        .help(L10n.t("memory.pressure.help",
-                                     "Memory pressure: how hard macOS is working to find memory. This, not free memory, says whether the Mac needs more."))
-                }
-                .foregroundStyle(.secondary)
-
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     BigBytes(bytes: snapshot.usedBytes, size: 34, memory: true)
                     Text(L10n.f("memory.hero.usedOf", "used of %@", Bytes.memory(snapshot.totalBytes)))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(DustyTheme.inkSoft)
                         .lineLimit(1)
+                    Spacer(minLength: 8)
+                    StatusPill(text: snapshot.pressure.label, tint: snapshot.pressure.tint)
+                        .help(L10n.t("memory.pressure.help",
+                                     "Memory pressure: how hard macOS is working to find memory. This, not free memory, says whether the Mac needs more."))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.t("memory.title", "Memory"))
@@ -484,16 +405,16 @@ private struct MemoryHeroCard: View {
 
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     GridRow {
-                        LegendItem(color: DustyTheme.memory, label: L10n.t("memory.legend.apps", "Apps"),
+                        LegendItem(color: DustyTheme.memoryApps, label: L10n.t("memory.legend.apps", "Apps"),
                                    value: Bytes.memory(snapshot.appBytes))
                         LegendItem(color: DustyTheme.memoryCompressed, label: L10n.t("memory.legend.compressed", "Compressed"),
                                    value: Bytes.memory(snapshot.compressedBytes))
                     }
                     GridRow {
-                        LegendItem(color: DustyTheme.usedSpace, label: L10n.t("memory.legend.wired", "System"),
+                        LegendItem(color: DustyTheme.memorySystem, label: L10n.t("memory.legend.wired", "System"),
                                    value: Bytes.memory(snapshot.wiredBytes))
                             .help(L10n.t("memory.legend.wiredHelp", "Wired memory: held by macOS itself, never swapped out."))
-                        LegendItem(color: DustyTheme.memory.opacity(0.3), label: L10n.t("memory.legend.cached", "Cached files"),
+                        LegendItem(color: DustyTheme.memoryCached, label: L10n.t("memory.legend.cached", "Cached files"),
                                    value: Bytes.memory(snapshot.cachedFilesBytes))
                             .help(L10n.t("memory.legend.cachedHelp", "Recently used files kept in spare memory. macOS hands it to any app that asks, instantly."))
                     }
@@ -510,9 +431,9 @@ private struct MemoryHeroCard: View {
                                     .help(L10n.t("memory.hero.swapHelp", "Memory moved to disk to make room. A lot of it, while pressure is up, is when a Mac feels slow."))
                             }
                         }
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(DustyTheme.faint)
-                        MemorySparkline(points: memory.usageHistory, now: snapshot.sampledAt, tint: snapshot.pressure.tint)
+                        MemorySparkline(points: memory.usageHistory, now: snapshot.sampledAt, tint: DustyTheme.ink)
                             .frame(height: 30)
                             .accessibilityHidden(true)
                     }
@@ -520,10 +441,10 @@ private struct MemoryHeroCard: View {
             }
         } else {
             HStack(spacing: 8) {
-                Spinner(tint: DustyTheme.memory, size: 13)
+                Spinner(size: 13)
                 Text(L10n.t("memory.reading", "Reading memory…"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(DustyTheme.inkSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -537,14 +458,14 @@ private struct MemoryHeroCard: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         BigBytes(bytes: memory.suggestedBytes, size: 22, memory: true)
                         Text(L10n.t("memory.hero.idleHeld", "held by idle apps"))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(DustyTheme.inkSoft)
                     }
                     Text(L10n.f("memory.hero.idleNames", "Not used for at least %1$@: %2$@.",
                                 MemoryText.duration(TimeInterval(settings.memoryIdleMinutes) * 60),
                                 MemoryText.names(suggested.map(\.name))))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DustyTheme.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -553,52 +474,42 @@ private struct MemoryHeroCard: View {
                 } label: {
                     HStack(spacing: 7) {
                         if memory.isQuitting {
-                            Spinner(tint: .white, size: 13)
+                            Spinner(size: 13)
                             Text(L10n.t("memory.quitting", "Quitting…"))
                         } else {
-                            Image(systemName: "wind")
                             Text(L10n.f("memory.hero.free", "Free up %@", Bytes.memory(memory.suggestedBytes)))
                                 .monospacedDigit()
                         }
                     }
                 }
-                .buttonStyle(DustyPrimaryButtonStyle(tint: DustyTheme.memorySolid))
+                .buttonStyle(DustyPrimaryButtonStyle())
                 .disabled(memory.isQuitting)
             }
         } else if let snapshot = memory.snapshot, snapshot.pressure > .normal {
-            verdict(symbol: "exclamationmark", tint: snapshot.pressure.tint,
+            verdict(tint: snapshot.pressure.tint,
                     title: L10n.t("memory.hero.tight.title", "Memory is tight"),
                     body: L10n.t("memory.hero.tight.body",
                                  "Quitting an app you are not using gives its memory back right away. Tick one below."))
         } else if memory.snapshot != nil {
-            verdict(symbol: "checkmark", tint: DustyTheme.success,
+            verdict(tint: DustyTheme.ink,
                     title: L10n.t("memory.hero.fine.title", "Memory is in good shape"),
                     body: L10n.t("memory.hero.fine.body",
                                  "macOS keeps spare memory busy caching files and hands it back the moment an app needs it. There is nothing to free up."))
         }
     }
 
-    private func verdict(symbol: String, tint: Color, title: String, body: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle().fill(tint.opacity(0.14))
-                Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(tint)
-            }
-            .frame(width: 36, height: 36)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(body)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
+    private func verdict(tint: Color, title: String, body: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(body)
+                .font(.system(size: 12))
+                .foregroundStyle(DustyTheme.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -635,8 +546,7 @@ private struct MemorySparkline: View {
                         path.addLine(to: CGPoint(x: last.x, y: size.height))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [tint.opacity(0.28), tint.opacity(0.04)],
-                                         startPoint: .top, endPoint: .bottom))
+                    .fill(tint.opacity(0.10))
                     Path { path in
                         path.move(to: first)
                         for point in plotted.dropFirst() { path.addLine(to: point) }
@@ -668,16 +578,16 @@ private struct AppMemoryRow: View {
         if app.isFrontmost {
             base = (L10n.t("memory.row.frontmost", "In use now"), DustyTheme.faint)
         } else if app.isUsingMicrophone {
-            base = (L10n.t("memory.row.microphone", "Using the microphone"), .secondary)
+            base = (L10n.t("memory.row.microphone", "Using the microphone"), DustyTheme.inkSoft)
         } else if app.isPlayingAudio {
-            base = (L10n.t("memory.row.audio", "Playing audio"), .secondary)
+            base = (L10n.t("memory.row.audio", "Playing audio"), DustyTheme.inkSoft)
         } else if let growth {
             base = (L10n.f("memory.row.grew", "Grew by %1$@ in %2$@", Bytes.memory(growth.grownBytes),
                            MemoryText.duration(Date().timeIntervalSince(growth.since))), DustyTheme.warn)
         } else if isSuggested {
             base = (L10n.f("memory.row.idle", "Not used for %@",
                            MemoryText.duration(Date().timeIntervalSince(app.idleSince))),
-                    DustyTheme.memory)
+                    DustyTheme.accent)
         } else if let last = app.lastActiveAt {
             base = (L10n.f("memory.row.lastUsed", "Last used %@", RelativeTime.label(for: last)), DustyTheme.faint)
         } else {
@@ -696,25 +606,25 @@ private struct AppMemoryRow: View {
         HStack(spacing: 0) {
             Button(action: onToggle) {
                 HStack(spacing: 10) {
-                    DustyCheckbox(state: isSelected ? .on : .off, tint: DustyTheme.memory)
+                    DustyCheckbox(state: isSelected ? .on : .off)
                     icon
                     VStack(alignment: .leading, spacing: 2) {
                         Text(app.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.85))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(isSelected ? DustyTheme.ink : DustyTheme.ink.opacity(0.85))
                             .lineLimit(1)
                         Text(status.text)
-                            .font(.caption)
+                            .font(.system(size: 11.5))
                             .foregroundStyle(status.tint)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     if isQuitting {
-                        Spinner(tint: DustyTheme.memory, size: 12)
+                        Spinner(size: 12)
                     }
                     Text(Bytes.memory(app.footprintBytes))
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                        .font(.system(size: 13).monospacedDigit())
+                        .foregroundStyle(isSelected ? DustyTheme.ink : DustyTheme.inkSoft)
                         .contentTransition(.numericText())
                 }
                 .padding(.leading, 12)
@@ -727,8 +637,7 @@ private struct AppMemoryRow: View {
 
             if showsRelaunch {
                 Button(L10n.t("memory.relaunch", "Relaunch"), action: onRelaunch)
-                    .buttonStyle(DustySecondaryButtonStyle(tint: DustyTheme.warn))
-                    .font(.caption.weight(.semibold))
+                    .buttonStyle(DustySecondaryButtonStyle())
                     .help(L10n.t("memory.relaunchHelp", "Quit and reopen it. Most apps pick up where they left off, with their memory back to a fresh start."))
                     .padding(.trailing, 12)
                     .disabled(isQuitting)
@@ -760,7 +669,7 @@ private struct AppMemoryRow: View {
                 .frame(width: 26, height: 26)
                 .accessibilityHidden(true)
         } else {
-            IconTile(symbol: "app", tint: DustyTheme.usedSpace, size: 26, style: .soft)
+            IconTile(symbol: "app", size: 26)
         }
     }
 }
@@ -803,25 +712,16 @@ struct MemoryQuitSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Capsule()
-                .fill(DustyTheme.hairline)
-                .frame(width: 36, height: 5)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-                .accessibilityHidden(true)
-
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 13) {
-                    IconTile(symbol: relaunch ? "arrow.clockwise" : "power", tint: DustyTheme.memory, size: 42)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title)
-                            .font(.title3.weight(.bold))
-                            .lineLimit(1)
-                        Text(subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(DustyTheme.ink)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(DustyTheme.inkSoft)
+                        .monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
 
@@ -859,7 +759,7 @@ struct MemoryQuitSheet: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.top, 20)
             .padding(.bottom, 18)
 
             HStack(spacing: 10) {
@@ -871,30 +771,23 @@ struct MemoryQuitSheet: View {
                          ? L10n.t("memory.relaunch", "Relaunch")
                          : L10n.f("memory.confirm.action", "Quit %d apps", apps.count))
                 }
-                .buttonStyle(DustyPrimaryButtonStyle(tint: DustyTheme.memorySolid))
+                .buttonStyle(DustyPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: DustyTheme.sheetRadius, style: .continuous)
-                .fill(DustyTheme.elevated)
-                .shadow(color: .black.opacity(0.25), radius: 24, y: -4)
-                .padding(.bottom, -DustyTheme.sheetRadius)
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .dustySheet()
     }
 
     private var availableRow: some View {
         HStack(spacing: 8) {
             Text(L10n.t("memory.confirm.available", "Available memory"))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DustyTheme.inkSoft)
             Spacer()
             Text(Bytes.memory(availableBefore))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DustyTheme.inkSoft)
             Image(systemName: "arrow.right")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(DustyTheme.faint)
@@ -902,7 +795,7 @@ struct MemoryQuitSheet: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(DustyTheme.success)
         }
-        .font(.subheadline.monospacedDigit())
+        .font(.system(size: 13).monospacedDigit())
         .padding(.horizontal, 12)
         .frame(height: 36)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DustyTheme.inset))
@@ -924,9 +817,9 @@ struct MemoryQuitSheet: View {
                     Spacer(minLength: 8)
                     Text(Bytes.memory(app.footprintBytes))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DustyTheme.inkSoft)
                 }
-                .font(.caption)
+                .font(.system(size: 11.5))
             }
         }
         .padding(12)
@@ -935,13 +828,13 @@ struct MemoryQuitSheet: View {
     private func note(symbol: String, text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol)
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .frame(width: 16)
             Text(text)
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(DustyTheme.inkSoft)
     }
 }
 
@@ -960,15 +853,6 @@ struct MemoryToast: View {
     private static let lingerSeconds: UInt64 = 12
 
     private var canReopen: Bool { reopenDeadline != nil }
-
-    private var tint: Color {
-        receipt.quit.isEmpty ? DustyTheme.warn : DustyTheme.success
-    }
-
-    private var symbol: String {
-        if receipt.quit.isEmpty { return "exclamationmark" }
-        return receipt.isRelaunch ? "arrow.clockwise" : "checkmark"
-    }
 
     private var headline: String {
         if receipt.quit.isEmpty {
@@ -996,23 +880,14 @@ struct MemoryToast: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            ZStack {
-                Circle().fill(tint.opacity(0.16))
-                Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(tint)
-            }
-            .frame(width: 32, height: 32)
-            .accessibilityHidden(true)
-
             VStack(alignment: .leading, spacing: 1) {
                 Text(headline)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
                     .lineLimit(1)
                 Text(detail)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11.5).monospacedDigit())
+                    .foregroundStyle(DustyTheme.inkSoft)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1024,12 +899,12 @@ struct MemoryToast: View {
                 Button(action: onReopen) {
                     HStack(spacing: 6) {
                         if let reopenDeadline {
-                            CountdownRing(deadline: reopenDeadline, duration: reopenWindow, tint: DustyTheme.accent, size: 13)
+                            CountdownRing(deadline: reopenDeadline, duration: reopenWindow, size: 13)
                         }
                         Text(L10n.t("memory.toast.reopen", "Reopen"))
                     }
                 }
-                .buttonStyle(DustySecondaryButtonStyle(tint: DustyTheme.accent))
+                .buttonStyle(DustySecondaryButtonStyle())
                 .keyboardShortcut("z", modifiers: .command)
                 .help(L10n.t("memory.toast.reopenHelp", "Open the apps again (⌘Z)"))
             } else {
@@ -1041,16 +916,10 @@ struct MemoryToast: View {
                 .accessibilityLabel(L10n.t("common.dismiss", "Dismiss"))
             }
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(DustyTheme.elevated)
-                .shadow(color: .black.opacity(0.2), radius: 18, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(DustyTheme.hairline, lineWidth: 1)
-        )
+        .padding(.vertical, 12)
+        .padding(.leading, 14)
+        .padding(.trailing, 12)
+        .dustyToast()
         .task(id: "\(canReopen)-\(receipt.quit.count)-\(receipt.freedBytes)-\(receipt.stillOpen.count)") {
             guard !canReopen else { return }
             try? await Task.sleep(nanoseconds: Self.lingerSeconds * 1_000_000_000)

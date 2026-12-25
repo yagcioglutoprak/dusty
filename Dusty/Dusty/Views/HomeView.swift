@@ -2,39 +2,49 @@ import SwiftUI
 import AppKit
 import CleanerEngine
 
-/// The root screen: the disk at a glance, the one-tap Safe clean, memory with
-/// its own one-tap Free up, the three levels to drill into, and what the scan
-/// noticed.
+/// The root screen, in the order of the questions people ask: how full is it, what can go
+/// now, can I get a certain amount, and what is all this.
 struct HomeView: View {
     @ObservedObject var viewModel: DustyViewModel
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater: Updater
     @ObservedObject var memory: MemoryModel
     @ObservedObject private var stats = CleanStatsStore.shared
-    @State private var fdaDismissed = false
+    @AppStorage("fullDiskAccessDismissed") private var fullDiskAccessDismissed = false
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    StorageHeroCard(viewModel: viewModel, settings: settings)
-                    banners
+                VStack(alignment: .leading, spacing: 24) {
+                    DiskSection(viewModel: viewModel, settings: settings)
+                    if let error = viewModel.errorMessage {
+                        InlineBanner(tint: DustyTheme.danger, title: error, onDismiss: { viewModel.errorMessage = nil })
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    if viewModel.hasScannedOnce, !viewModel.isScanning, !viewModel.suggestedGoals.isEmpty {
+                        makeRoom
+                    }
+                    if viewModel.hasScannedOnce, viewModel.hasReclaimableSpace {
+                        lookThrough
+                    }
                     MemoryCard(
                         memory: memory,
                         onOpen: { viewModel.open(.memory) },
                         onFreeUp: { memory.requestQuit(memory.suggestedIDs) }
                     )
-                    levelsSection
                     InsightsSection(
                         forecast: viewModel.diskForecast,
                         advisories: viewModel.advisories,
                         onSelect: { viewModel.focus(on: $0) }
                     )
+                    if viewModel.needsFullDiskAccess && !fullDiskAccessDismissed {
+                        fullDiskAccess
+                    }
                 }
                 .padding(.horizontal, DustyTheme.gutter)
-                .padding(.top, 2)
-                .padding(.bottom, 20)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
                 .animation(DustyTheme.revealSpring, value: viewModel.isScanning)
                 .animation(DustyTheme.revealSpring, value: viewModel.advisories)
                 .animation(DustyTheme.revealSpring, value: viewModel.errorMessage)
@@ -47,10 +57,11 @@ struct HomeView: View {
     // MARK: - Top bar
 
     private var topBar: some View {
-        HStack(spacing: 9) {
-            BrandMark(size: 22)
+        HStack(spacing: 8) {
+            BrandMark(size: 20)
             Text(verbatim: "Dusty")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(DustyTheme.ink)
             if settings.dryRunDefault {
                 StatusPill(text: L10n.t("common.dryRun", "Dry Run"), tint: DustyTheme.accent)
                     .help(L10n.t("home.dryRunHelp", "Dry run is on: cleans only report what they would delete."))
@@ -74,7 +85,7 @@ struct HomeView: View {
                 Divider()
                 Button(L10n.t("menu.quit", "Quit Dusty")) { NSApplication.shared.terminate(nil) }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
                     .font(.system(size: 14, weight: .medium))
             }
             .menuStyle(.borderlessButton)
@@ -85,60 +96,41 @@ struct HomeView: View {
             .accessibilityLabel(L10n.t("menu.more", "More"))
         }
         .padding(.leading, DustyTheme.gutter)
-        .padding(.trailing, 10)
-        .frame(height: 50)
+        .padding(.trailing, 12)
+        .frame(height: 48)
     }
 
-    // MARK: - Banners
+    // MARK: - Make room
 
-    @ViewBuilder private var banners: some View {
-        if let error = viewModel.errorMessage {
-            InlineBanner(
-                symbol: "exclamationmark.circle.fill",
-                tint: DustyTheme.danger,
-                title: error,
-                onDismiss: { viewModel.errorMessage = nil }
-            )
-            .transition(.move(edge: .top).combined(with: .opacity))
-        }
-        if needsFullDiskAccess && !fdaDismissed {
-            InlineBanner(
-                symbol: "lock.shield.fill",
-                tint: DustyTheme.warn,
-                title: L10n.t("fda.title", "Full Disk Access recommended"),
-                message: L10n.t("fda.body", "Grant access in System Settings to scan system logs and protected caches."),
-                actionTitle: L10n.t("common.open", "Open"),
-                action: { viewModel.openFullDiskAccessSettings() },
-                onDismiss: { fdaDismissed = true }
-            )
-            .transition(.move(edge: .top).combined(with: .opacity))
+    private var makeRoom: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: L10n.t("room.question", "Need a certain amount?"))
+            HStack(spacing: 8) {
+                ForEach(viewModel.suggestedGoals, id: \.self) { goal in
+                    Button(Bytes.whole(goal)) { viewModel.openMakeRoom(goal: goal) }
+                        .buttonStyle(DustySecondaryButtonStyle(fullWidth: true))
+                        .accessibilityLabel(L10n.f("room.a11y.goal", "Make room for %@", Bytes.whole(goal)))
+                }
+            }
+            Text(L10n.t("room.hint", "Dusty picks what you will miss least and shows it to you first."))
+                .font(.system(size: 12))
+                .foregroundStyle(DustyTheme.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private var needsFullDiskAccess: Bool {
-        CleanupLevel.allCases.contains { viewModel.hasPermissionIssues(for: $0) }
-    }
+    // MARK: - Look through it
 
-    // MARK: - Levels
-
-    private var levelsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(
-                title: L10n.t("home.levels", "Cleanup levels"),
-                detail: viewModel.hasScannedOnce ? Bytes.format(viewModel.totalReclaimableBytes) : nil
-            )
+    private var lookThrough: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: L10n.t("home.levels", "Look through it yourself"))
             VStack(spacing: 0) {
                 ForEach(CleanupLevel.allCases) { level in
-                    LevelRow(
-                        level: level,
-                        result: viewModel.levelResult(for: level),
-                        itemCount: viewModel.itemCount(for: level),
-                        selectedBytes: viewModel.selectedLevelBytes(level),
-                        isScanning: viewModel.isScanning,
-                        onOpen: { viewModel.open(.level(level)) }
-                    )
+                    LevelRow(level: level, result: viewModel.levelResult(for: level)) {
+                        viewModel.open(.level(level))
+                    }
                     if level != CleanupLevel.allCases.last {
-                        Hairline(leading: 56)
+                        Hairline(leading: 14)
                     }
                 }
             }
@@ -147,111 +139,87 @@ struct HomeView: View {
         }
     }
 
+    private var fullDiskAccess: some View {
+        InlineBanner(
+            tint: DustyTheme.ink,
+            title: L10n.t("fda.title", "macOS hides some folders from Dusty"),
+            message: L10n.t("fda.body", "Turn on Full Disk Access for Dusty to include the Trash and a few system caches."),
+            actionTitle: L10n.t("common.open", "Open"),
+            action: { viewModel.openFullDiskAccessSettings() },
+            onDismiss: { fullDiskAccessDismissed = true }
+        )
+    }
+
     // MARK: - Footer
 
     private var footer: some View {
         HStack(spacing: 6) {
-            if stats.cleanCount > 0 {
-                // The number people screenshot: what Dusty has earned on this Mac.
-                Image(systemName: "sparkles")
-                    .font(.caption2)
-                    .foregroundStyle(DustyTheme.accent)
-                Text(L10n.f("panel.footer.lifetime", "%1$@ reclaimed all-time · %2$d cleans",
-                            Bytes.format(stats.lifetimeBytes), stats.cleanCount))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            } else {
-                Text(verbatim: "Dusty \(Bundle.main.shortVersion)")
-                    .font(.caption)
-                    .foregroundStyle(DustyTheme.faint)
-            }
+            Text(stats.cleanCount > 0
+                 ? L10n.f("panel.footer.lifetime", "%@ cleaned so far", Bytes.format(stats.lifetimeBytes))
+                 : "Dusty \(Bundle.main.shortVersion)")
+                .monospacedDigit()
             Spacer(minLength: 8)
             HStack(spacing: 3) {
                 Text(L10n.t("panel.footer.madeBy", "made by"))
-                    .foregroundStyle(DustyTheme.faint)
                 Link(destination: URL(string: "https://toprak.sh")!) {
-                    Text(verbatim: "toprak.sh")
+                    Text(verbatim: "toprak.sh").underline(true, color: DustyTheme.faint.opacity(0.5))
                 }
-                .foregroundStyle(.secondary)
                 .help(L10n.t("panel.footer.openSite", "Open toprak.sh"))
             }
-            .font(.caption)
         }
+        .font(.system(size: 11.5))
+        .foregroundStyle(DustyTheme.faint)
+        .lineLimit(1)
         .padding(.horizontal, DustyTheme.gutter)
-        .frame(height: 36)
+        .frame(height: 34)
         .overlay(alignment: .top) { Hairline() }
     }
 }
 
-/// One cleanup level on the home screen: its color, what it holds, and how
-/// much it would free. The whole row opens the level.
+/// One cleanup level on the home screen: what it means and how much it holds.
 private struct LevelRow: View {
     let level: CleanupLevel
     let result: LevelScanResult?
-    let itemCount: Int
-    let selectedBytes: Int64
-    let isScanning: Bool
     let onOpen: () -> Void
-
-    private var detail: String {
-        guard let result else { return level.blurb }
-        if result.totalBytes == 0 || itemCount == 0 {
-            return L10n.t("home.level.nothing", "Nothing to clean")
-        }
-        if selectedBytes == 0 {
-            return L10n.f("home.level.noneSelected", "%d items · pick what to remove", itemCount)
-        }
-        return L10n.f("home.level.selected", "%1$d items · %2$@ selected", itemCount, Bytes.format(selectedBytes))
-    }
 
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 12) {
-                IconTile(symbol: level.symbol, tint: level.tint, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(level.name)
-                        .font(.body.weight(.semibold))
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DustyTheme.ink)
+                    Text(level.blurb)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DustyTheme.inkSoft)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.9)
                 }
                 Spacer(minLength: 8)
-                trailing
+                Text(Bytes.format(result?.availableBytes ?? 0))
+                    .font(.system(size: 13).monospacedDigit())
+                    .foregroundStyle(DustyTheme.ink)
+                    .contentTransition(.numericText())
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(DustyTheme.faint)
             }
-            .padding(.leading, 13)
-            .padding(.trailing, 14)
+            .padding(.horizontal, 14)
             .padding(.vertical, 11)
         }
         .buttonStyle(DustyRowButtonStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(level.title)
-        .accessibilityValue(result.map { Bytes.format($0.totalBytes) } ?? level.blurb)
         .accessibilityHint(L10n.t("home.level.hint", "Shows every item found at this level"))
     }
+}
 
-    @ViewBuilder private var trailing: some View {
-        if let result, result.totalBytes > 0 {
-            Text(Bytes.format(result.totalBytes))
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .contentTransition(.numericText())
-        } else if result != nil {
-            // Scanned and empty: a quiet tick says "done here" better than "0 MB".
-            Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(DustyTheme.success)
-                .accessibilityHidden(true)
-        } else if isScanning {
-            Spinner(size: 12)
-        } else {
-            Image(systemName: "minus")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DustyTheme.faint)
-                .accessibilityHidden(true)
-        }
+extension Bytes {
+    /// "20 GB", for amounts that are round to begin with.
+    static func whole(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowedUnits = [.useGB]
+        formatter.zeroPadsFractionDigits = false
+        return formatter.string(fromByteCount: bytes)
     }
 }

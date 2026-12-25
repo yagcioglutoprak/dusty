@@ -5,8 +5,6 @@
 "about.desktop-app-caches" = "The same for Slack, VS Code and other apps built on Chromium. Messages and settings stay.";
 "target.user-logs" = "App Logs";
 "about.user-logs" = "Notes apps write about their own work. Useful only when you report a problem.";
-"target.empty-trash" = "Trash";
-"about.empty-trash" = "What you threw away. Only items older than 30 days are ticked, and this cannot be undone.";
 "target.safari-cache" = "Safari Cache";
 "about.safari-cache" = "Copies of web pages and pictures. You stay signed in, and history and passwords are not touched.";
 "target.chrome-cache" = "Chrome Cache";
@@ -93,6 +91,8 @@
 "about.unity-cache" = "Packages and assets Unity downloaded. Your projects stay.";
 "target.docker-prune" = "Docker Unused Data";
 "about.docker-prune" = "Images no container uses, build cache and stopped containers. Volumes, where databases live, stay.";
+"target.empty-trash" = "Trash";
+"about.empty-trash" = "What you threw away. Emptying it cannot be undone.";
 "target.downloads-installers" = "Old Installers in Downloads";
 "about.downloads-installers" = "Installers that came to your Downloads folder more than 30 days ago.";
 "target.ios-firmware" = "iPhone and iPad Software Updates";
@@ -120,7 +120,7 @@
 "level.deep.title" = "You decide";
 "level.safe.subtitle" = "Your apps make these again on their own.";
 "level.developer.subtitle" = "Downloaded or built again when you need it.";
-"level.deep.subtitle" = "Large things only you can judge. Nothing is ticked.";
+"level.deep.subtitle" = "Large things only you can judge.";
 "docker.prune.item" = "Unused images, build cache and stopped containers";
 "skip.inUse" = "in use by %@";
 "advisory.orphan.title" = "%@ left behind";

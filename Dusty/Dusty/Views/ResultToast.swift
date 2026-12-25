@@ -1,9 +1,9 @@
 import SwiftUI
 import CleanerEngine
 
-/// The receipt after a clean, floating at the bottom of the panel: how much,
-/// what it did to free space, and (while it lasts) an Undo whose ring empties
-/// as the window closes. Receipts that need no action fade on their own.
+/// The receipt after a clean, floating at the bottom of the panel: how much, and (while it
+/// lasts) an Undo whose ring empties as the time runs out. Receipts that need no action
+/// go away on their own.
 struct ResultToast: View {
     let result: DeletionResult
     let style: ResultBannerStyle
@@ -21,59 +21,38 @@ struct ResultToast: View {
         !result.entries.isEmpty && result.entries.allSatisfy(\.dryRun)
     }
 
-    private var tint: Color {
-        if isDryRun { return DustyTheme.accent }
-        return style == .trashed ? DustyTheme.warn : DustyTheme.success
-    }
-
-    private var symbol: String {
-        if isDryRun { return "eye.fill" }
-        return style == .trashed ? "trash.fill" : "checkmark"
-    }
-
     private var headline: String {
         let amount = Bytes.format(result.bytesFreed)
         if isDryRun { return L10n.f("toast.dryRun", "Dry run: %@ would be cleaned", amount) }
-        switch style {
-        case .trashed: return L10n.f("toast.trashed", "%@ moved to Trash", amount)
-        case .undoable, .reclaimed: return L10n.f("toast.cleaned", "%@ cleaned", amount)
+        if style == .trashed || result.bytesInTrash == result.bytesFreed, result.bytesInTrash > 0 {
+            return L10n.f("toast.trashed", "%@ moved to Trash", amount)
         }
+        return L10n.f("toast.cleaned", "%@ cleaned", amount)
     }
 
     private var detail: String {
         if isDryRun { return L10n.t("toast.dryRunBody", "Nothing was deleted.") }
-        switch style {
-        case .trashed:
-            return L10n.t("result.body.trashed", "Empty Trash to reclaim this space.")
-        case .undoable:
-            return L10n.t("result.body.undoable", "Undo is available for a few seconds.")
-        case .reclaimed:
-            return L10n.f("toast.freeSpace", "Free space %1$@ → %2$@",
-                          Bytes.format(result.freeSpaceBefore), Bytes.format(result.freeSpaceAfter))
+        if result.bytesInTrash > 0 {
+            return L10n.f("toast.inTrash", "%@ of it is in the Trash until you empty it.", Bytes.format(result.bytesInTrash))
         }
+        if style == .undoable { return L10n.t("result.body.undoable", "Changed your mind? Put it back.") }
+        return L10n.f("toast.freeSpace", "%@ free now", Bytes.format(result.freeSpaceAfter))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 11) {
-                ZStack {
-                    Circle().fill(tint.opacity(0.16))
-                    Image(systemName: symbol)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(tint)
-                }
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(headline)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DustyTheme.ink)
                         .monospacedDigit()
                         .lineLimit(1)
                     Text(detail)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .font(.system(size: 11.5).monospacedDigit())
+                        .foregroundStyle(DustyTheme.inkSoft)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
 
@@ -83,12 +62,12 @@ struct ResultToast: View {
                     Button(action: onUndo) {
                         HStack(spacing: 6) {
                             if let undoDeadline {
-                                CountdownRing(deadline: undoDeadline, duration: undoWindow, tint: DustyTheme.accent, size: 13)
+                                CountdownRing(deadline: undoDeadline, duration: undoWindow, size: 13)
                             }
                             Text(L10n.t("common.undo", "Undo"))
                         }
                     }
-                    .buttonStyle(DustySecondaryButtonStyle(tint: DustyTheme.accent))
+                    .buttonStyle(DustySecondaryButtonStyle())
                     .keyboardShortcut("z", modifiers: .command)
                     .help(L10n.t("toast.undoHelp", "Put everything back (⌘Z)"))
                 } else {
@@ -101,20 +80,12 @@ struct ResultToast: View {
                 }
             }
 
-            if !result.skippedPaths.isEmpty {
-                skipped
-            }
+            if !result.skippedPaths.isEmpty { skipped }
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(DustyTheme.elevated)
-                .shadow(color: .black.opacity(0.2), radius: 18, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(DustyTheme.hairline, lineWidth: 1)
-        )
+        .padding(.vertical, 12)
+        .padding(.leading, 14)
+        .padding(.trailing, 12)
+        .dustyToast()
         .task(id: lingerKey) {
             guard style != .undoable else { return }
             try? await Task.sleep(nanoseconds: Self.lingerSeconds * 1_000_000_000)
@@ -130,17 +101,11 @@ struct ResultToast: View {
 
     private var skipped: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button {
+            Button(L10n.f("result.skipped", "%d things stayed", result.skippedPaths.count)) {
                 withAnimation(DustyTheme.revealSpring) { showsSkipped.toggle() }
-            } label: {
-                Label(L10n.f(showsSkipped ? "result.skipped.hide" : "result.skipped.show",
-                             showsSkipped ? "%d skipped, tap to hide" : "%d skipped, tap to show",
-                             result.skippedPaths.count),
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
             }
             .buttonStyle(DustyLinkButtonStyle(tint: DustyTheme.warn))
-            .padding(.leading, 43)
+            .font(.system(size: 11.5))
 
             if showsSkipped {
                 ScrollView {
@@ -148,15 +113,14 @@ struct ResultToast: View {
                         ForEach(Array(result.skippedPaths.enumerated()), id: \.offset) { _, item in
                             Text(L10n.f("result.skippedLine", "%1$@: %2$@",
                                         (item.path as NSString).abbreviatingWithTildeInPath, item.reason))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 11))
+                                .foregroundStyle(DustyTheme.inkSoft)
                                 .lineLimit(2)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 90)
-                .padding(.leading, 43)
             }
         }
     }

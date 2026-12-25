@@ -2,70 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>confirm.fromLevel</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento del nivel %2$@</string>
-			<key>other</key>
-			<string>%d elementos del nivel %2$@</string>
-		</dict>
-	</dict>
-	<key>confirm.showItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Mostrar %d elemento</string>
-			<key>other</key>
-			<string>Mostrar los %d elementos</string>
-		</dict>
-	</dict>
-	<key>home.level.noneSelected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento · elige qué eliminar</string>
-			<key>other</key>
-			<string>%d elementos · elige qué eliminar</string>
-		</dict>
-	</dict>
-	<key>home.level.selected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento · %2$@ seleccionados</string>
-			<key>other</key>
-			<string>%d elementos · %2$@ seleccionados</string>
-		</dict>
-	</dict>
 	<key>insights.horizon.days</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -130,54 +66,6 @@
 			<string>%d elementos limpiados</string>
 		</dict>
 	</dict>
-	<key>level.alsoChecked</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@places@</string>
-		<key>places</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Se revisó %d ubicación más, sin nada que limpiar.</string>
-			<key>other</key>
-			<string>Se revisaron %d ubicaciones más, sin nada que limpiar.</string>
-		</dict>
-	</dict>
-	<key>level.bar.items</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento, recuperable durante unos segundos</string>
-			<key>other</key>
-			<string>%d elementos, recuperables durante unos segundos</string>
-		</dict>
-	</dict>
-	<key>level.blocking</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@apps@</string>
-		<key>apps</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%2$@ está abierto, así que se omite su caché. Ciérralo para incluirlo.</string>
-			<key>other</key>
-			<string>%2$@ están abiertos, así que se omiten sus cachés. Ciérralos para incluirlos.</string>
-		</dict>
-	</dict>
 	<key>level.empty.body</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -194,196 +82,20 @@
 			<string>Dusty revisó %d ubicaciones en este nivel y no encontró nada que eliminar.</string>
 		</dict>
 	</dict>
-	<key>level.subtitle</key>
+	<key>level.small</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$@ encontrados · %2$#@items@</string>
-		<key>items</key>
+		<string>%#@n@</string>
+		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d elemento</string>
+			<string>%d cosa más pequeña</string>
 			<key>other</key>
-			<string>%d elementos</string>
-		</dict>
-	</dict>
-	<key>panel.footer.lifetime</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$@ %2$#@cleans@</string>
-		<key>cleans</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>recuperados en total · %d limpieza</string>
-			<key>other</key>
-			<string>recuperados en total · %d limpiezas</string>
-		</dict>
-	</dict>
-	<key>result.skipped.hide</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d omitido, toca para ocultar</string>
-			<key>other</key>
-			<string>%d omitidos, toca para ocultar</string>
-		</dict>
-	</dict>
-	<key>result.skipped.show</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d omitido, toca para mostrar</string>
-			<key>other</key>
-			<string>%d omitidos, toca para mostrar</string>
-		</dict>
-	</dict>
-	<key>settings.autoScanInterval</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@hours@</string>
-		<key>hours</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Cada %d hora</string>
-			<key>other</key>
-			<string>Cada %d horas</string>
-		</dict>
-	</dict>
-	<key>settings.value.days</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@days@</string>
-		<key>days</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d día</string>
-			<key>other</key>
-			<string>%d días</string>
-		</dict>
-	</dict>
-	<key>target.a11y.hideItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Ocultar el %d elemento de %2$@</string>
-			<key>other</key>
-			<string>Ocultar los %d elementos de %2$@</string>
-		</dict>
-	</dict>
-	<key>target.a11y.showItems</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Mostrar el %d elemento de %2$@</string>
-			<key>other</key>
-			<string>Mostrar los %d elementos de %2$@</string>
-		</dict>
-	</dict>
-	<key>target.items</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento</string>
-			<key>other</key>
-			<string>%d elementos</string>
-		</dict>
-	</dict>
-	<key>target.noneSelected</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento · ninguno seleccionado</string>
-			<key>other</key>
-			<string>%d elementos · ninguno seleccionado</string>
-		</dict>
-	</dict>
-	<key>target.partial</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$d de %2$#@items@ · %3$@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento</string>
-			<key>other</key>
-			<string>%d elementos</string>
-		</dict>
-	</dict>
-	<key>target.pickByHand</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@items@</string>
-		<key>items</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d elemento · a elegir a mano</string>
-			<key>other</key>
-			<string>%d elementos · a elegir a mano</string>
+			<string>%d cosas más pequeñas</string>
 		</dict>
 	</dict>
 	<key>memory.apps.showAll</key>
@@ -418,6 +130,22 @@
 			<string>%d apps, cada una puede pedir guardar antes</string>
 		</dict>
 	</dict>
+	<key>memory.confirm.action</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Cerrar %d app</string>
+			<key>other</key>
+			<string>Cerrar %d apps</string>
+		</dict>
+	</dict>
 	<key>memory.confirm.title</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -434,7 +162,7 @@
 			<string>¿Cerrar %d apps?</string>
 		</dict>
 	</dict>
-	<key>memory.confirm.action</key>
+	<key>memory.names.more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -445,9 +173,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>Cerrar %d app</string>
+			<string>%d más</string>
 			<key>other</key>
-			<string>Cerrar %d apps</string>
+			<string>%d más</string>
 		</dict>
 	</dict>
 	<key>memory.row.processes</key>
@@ -466,20 +194,100 @@
 			<string>%d procesos</string>
 		</dict>
 	</dict>
-	<key>memory.names.more</key>
+	<key>path.keeps</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
+		<string>%#@n@</string>
+		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d más</string>
+			<string>Conserva %d parte que está en uso</string>
 			<key>other</key>
-			<string>%d más</string>
+			<string>Conserva %d partes que están en uso</string>
+		</dict>
+	</dict>
+	<key>result.skipped</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d cosa se quedó</string>
+			<key>other</key>
+			<string>%d cosas se quedaron</string>
+		</dict>
+	</dict>
+	<key>room.andMore</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@, %2$@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>y %d más pequeño</string>
+			<key>other</key>
+			<string>y %d más pequeños</string>
+		</dict>
+	</dict>
+	<key>settings.autoScanInterval</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@hours@</string>
+		<key>hours</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Cada %d hora</string>
+			<key>other</key>
+			<string>Cada %d horas</string>
+		</dict>
+	</dict>
+	<key>settings.value.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@days@</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d día</string>
+			<key>other</key>
+			<string>%d días</string>
+		</dict>
+	</dict>
+	<key>target.refills</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Lleno otra vez %d día después de limpiar</string>
+			<key>other</key>
+			<string>Lleno otra vez %d días después de limpiar</string>
 		</dict>
 	</dict>
 </dict>

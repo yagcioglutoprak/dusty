@@ -11,57 +11,40 @@
 "menubar.toClean" = "%1$@ · %2$@ por limpiar";
 
 /* Panel header and scan */
-"panel.scan.scanning" = "Analizando…";
 "panel.scan.rescan" = "Volver a analizar";
-"panel.scan.start" = "Analizar el disco";
+"panel.scan.start" = "Analizar mi Mac";
 "panel.scan.starting" = "Empezando…";
-"panel.scan.lastScan" = "Último análisis: %@";
 
 /* Panel footer */
 "panel.footer.madeBy" = "creado por";
 "panel.footer.openSite" = "Abrir toprak.sh";
 
-/* All-clean card */
-"panel.allClean.title" = "Todo limpio";
-"panel.allClean.body" = "No hay nada que recuperar ahora mismo. Dusty sigue vigilando en segundo plano.";
-"panel.allClean.bodyChecked" = "No hay nada que recuperar (comprobado %@). Dusty sigue vigilando en segundo plano.";
-
 /* Free space header */
 "header.a11y.label" = "Espacio en disco";
 "header.a11y.value" = "%1$@ libres de %2$@, %3$d por ciento usado";
 
-/* Reclaimable summary */
-"reclaim.cleanSafe" = "Limpieza segura · %@";
-
 /* Insights */
-"insights.title" = "Observaciones";
+"insights.title" = "Conviene saber";
 "insights.forecast" = "%1$@ hasta llenar el disco al ritmo actual (%2$@/día).";
 "insights.horizon.lessThanDay" = "Menos de un día";
 
 /* Cleanup level sections */
 "level.clean" = "Limpiar";
-"level.notScanned" = "Haz un análisis para ver qué contiene este nivel.";
-"level.a11y.cleanLabel" = "Limpiar los elementos de %@";
-
-/* Target rows */
-"target.skippedWhileOpen" = "Se omite mientras %@ esté abierto";
+"level.notScanned" = "Un análisis muestra qué hay aquí.";
 
 /* Confirmation */
-"confirm.title.dryRun" = "Vista previa de la limpieza";
-"confirm.skippingApps" = "Se omite la caché de %@, la app está abierta";
+"confirm.title.dryRun" = "Vista previa: limpiar %@";
 "confirm.dryRunNote" = "Simulación: no se borrará nada";
-"confirm.undoNote" = "Recuperable durante unos segundos con Deshacer";
-"confirm.trashNote" = "Los elementos se quedan en la papelera hasta que la vacíes";
-"confirm.action.dryRun" = "Ejecutar la simulación";
+"confirm.undoNote" = "Durante 30 segundos puedes recuperarlo todo.";
+"confirm.action.dryRun" = "Ver qué se iría";
 
 /* Result banner */
-"result.body.trashed" = "Vacía la papelera para recuperar este espacio.";
-"result.body.undoable" = "Puedes deshacer durante unos segundos.";
+"result.body.undoable" = "¿Cambiaste de idea? Recupéralo.";
 "result.skippedLine" = "%1$@: %2$@";
 
 /* Full Disk Access */
-"fda.title" = "Se recomienda acceso total al disco";
-"fda.body" = "Concede el acceso en Ajustes del Sistema para analizar los registros del sistema y las cachés protegidas.";
+"fda.title" = "macOS le oculta algunas carpetas a Dusty";
+"fda.body" = "Activa el acceso total al disco para incluir la papelera y algunas cachés del sistema.";
 
 /* Errors */
 "error.noSelection" = "Selecciona al menos un elemento para limpiar.";
@@ -71,16 +54,9 @@
 "error.restorePartial" = "Se restauraron %1$d de %2$d elementos. Algunos no se pudieron devolver a su sitio (puede que la ubicación original esté ocupada).";
 
 /* Welcome */
-"welcome.title" = "Te damos la bienvenida a Dusty";
-"welcome.subtitle" = "Un limpiador de disco que enseña lo que hace.";
-"welcome.row1.title" = "Enseña lo que hace";
-"welcome.row1.text" = "Un análisis lista cada ruta y su tamaño antes de que pase nada. Analizar nunca borra.";
-"welcome.row2.title" = "Solo lista de permitidos";
-"welcome.row2.text" = "Dusty solo puede borrar desde un registro fijo de cachés y archivos basura. Documentos, Fotos y Mail quedan fuera de su alcance por diseño.";
-"welcome.row3.title" = "Deshacer, y un recibo";
-"welcome.row3.text" = "Las limpiezas pasan por la papelera con una ventana para deshacer, y cada borrado se escribe en un registro que puedes abrir.";
-"welcome.scan" = "Analizar mi Mac";
-"welcome.scan.hint" = "Busca espacio recuperable. No se borra nada.";
+"welcome.title" = "Tu disco está lleno de cosas que tu Mac puede volver a crear.";
+"welcome.subtitle" = "Dusty las encuentra y te enseña cada una. Tú decides qué se va.";
+"welcome.scan.hint" = "Busca espacio que liberar. No borra nada.";
 "welcome.skip" = "Prefiero echar un vistazo antes";
 
 /* Settings */
@@ -96,25 +72,22 @@
 "settings.autoScanEnabled" = "Analizar en segundo plano";
 "settings.autoScanCaption" = "Mantiene al día la cifra de la barra de menús sin hacer ruido. Nunca borra nada por su cuenta.";
 
-"settings.autoCleanEnabled" = "Limpiar los elementos seguros según un calendario";
+"settings.autoCleanEnabled" = "Limpiar lo seguro de forma programada";
 "settings.autoCleanFrequency" = "Frecuencia";
 "settings.frequency.daily" = "Cada día";
 "settings.frequency.weekly" = "Cada semana";
 "settings.frequency.biweekly" = "Cada dos semanas";
 "settings.autoCleanLowDisk" = "Limpiar también cuando quede poco espacio libre";
 "settings.autoCleanThreshold" = "Por debajo de %d GB libres";
-"settings.autoCleanDeveloper" = "Incluir las cachés de desarrollo";
+"settings.autoCleanDeveloper" = "Incluir archivos de desarrollo";
 "settings.autoCleanDryRunNote" = "Desactivado mientras la simulación sea lo predeterminado: no se borra nada sin supervisión.";
-"settings.autoCleanScope.safe" = "Solo cachés de nivel seguro";
-"settings.autoCleanScope.developer" = "Cachés seguras más cachés de desarrollo (DerivedData, gestores de paquetes)";
-"settings.autoCleanCaption" = "%@. Las apps abiertas se omiten, una notificación cuenta lo que se recuperó y cada ruta acaba en el registro de borrados.";
+"settings.autoCleanCaption" = "Dusty nunca vacía la papelera por su cuenta, se salta lo que está en uso y te avisa después. Estas limpiezas no se pueden deshacer.";
 
 "settings.section.stats" = "Estadísticas";
 "settings.stats.lifetime" = "Recuperado en total";
 "settings.stats.cleans" = "Limpiezas";
 "settings.stats.since" = "Desde";
 "settings.stats.recent" = "Limpiezas recientes";
-"settings.stats.level" = "Nivel %d";
 
 "settings.section.updates" = "Actualizaciones";
 "settings.updates.auto" = "Buscar actualizaciones automáticamente";
@@ -123,18 +96,18 @@
 
 "settings.section.cleanupDefaults" = "Valores de limpieza";
 "settings.dryRunDefault" = "Simulación por omisión";
-"settings.moveToTrash" = "Dejar en la papelera lo de Desarrollo y Profundo";
+"settings.moveToTrash" = "Mover a la papelera lo que no vuelve";
 
 "settings.section.safety" = "Seguridad";
-"settings.safety.body" = "Dusty aplica una lista de permitidos estricta: solo se pueden borrar rutas de CleanupTargetRegistry, y nunca a través de un enlace simbólico. Sin sudo y sin rutas protegidas por SIP. La única carpeta del sistema a la que llega, /Library/Logs/DiagnosticReports, es opcional y se filtra por antigüedad.";
+"settings.safety.body" = "Dusty solo puede borrar de una lista fija de carpetas, nunca a través de un enlace ni lo que una app tiene abierto. No pide tu contraseña. La lista es pública, en el código fuente.";
 "settings.safety.logPath" = "Registro de borrados: ~/Library/Application Support/Dusty/";
 
 /* Notifications */
-"notification.action.cleanSafe" = "Limpieza segura";
+"notification.action.cleanSafe" = "Limpiar";
 "notification.lowDisk.title" = "Queda poco espacio en disco";
-"notification.lowDisk.body" = "%@ disponibles. Recupera espacio con una limpieza segura.";
+"notification.lowDisk.body" = "Quedan %@. Dusty puede limpiar lo que tus apps vuelven a crear solas.";
 "notification.autoClean.title" = "Limpieza automática terminada";
-"notification.autoClean.body" = "Dusty recuperó %@ de cachés inútiles. Cada ruta está en el registro de borrados.";
+"notification.autoClean.body" = "Dusty liberó %@. Cada ruta está en el registro de borrado.";
 "notification.autoCleanLowDisk.title" = "El espacio en disco se estaba agotando";
 "notification.autoCleanLowDisk.body" = "Dusty liberó %@ automáticamente. Cada ruta está en el registro de borrados.";
 
@@ -142,17 +115,17 @@
 "time.justNow" = "ahora mismo";
 
 /* Shortcuts actions */
-"intent.cleanSafe.title" = "Limpiar los elementos seguros";
-"intent.cleanSafe.shortTitle" = "Limpieza segura";
-"intent.cleanSafe.description" = "Borra las cachés y registros seguros que encontró Dusty, igual que el botón de limpieza segura. Los objetivos cuya app esté abierta se omiten, y cada ruta borrada queda anotada en el registro de borrados.";
+"intent.cleanSafe.title" = "Limpiar";
+"intent.cleanSafe.shortTitle" = "Limpiar";
+"intent.cleanSafe.description" = "Borra las cachés y registros que tus apps vuelven a crear solas, como el botón de la pantalla principal de Dusty, pero sin deshacer. Se salta lo que está en uso, nunca toca la papelera y anota cada ruta borrada en el registro.";
 "intent.cleanSafe.busy" = "Dusty ya está limpiando. Inténtalo de nuevo en un momento.";
 "intent.cleanSafe.scanFailed" = "El análisis falló, no se limpió nada.";
-"intent.cleanSafe.nothing" = "Ahora mismo no hay nada que limpiar de forma segura.";
-"intent.cleanSafe.nothingSkipped" = "Ahora mismo no hay nada que limpiar de forma segura. %@ estaba abierto, así que se omitió su caché.";
+"intent.cleanSafe.nothing" = "Ahora no hay nada que limpiar.";
+"intent.cleanSafe.nothingSkipped" = "Ahora no hay nada que limpiar. %@ estaba en uso y sus archivos se saltaron.";
 "intent.reclaimable.title" = "Obtener el espacio recuperable";
 "intent.reclaimable.shortTitle" = "Espacio recuperable";
-"intent.reclaimable.description" = "Analiza los tres niveles de limpieza y devuelve cuánto espacio podría recuperar Dusty. Solo lectura: no borra nada.";
-"intent.reclaimable.result" = "%1$@ recuperables (%2$@ de ellos seguros para limpiar automáticamente).";
+"intent.reclaimable.description" = "Analiza el Mac y devuelve cuánto podría liberar Dusty. No borra nada.";
+"intent.reclaimable.result" = "Se pueden ir %1$@, %2$@ de ellos sin tener que mirar.";
 
 /* Navigation and menus */
 "nav.back" = "Atrás";
@@ -168,61 +141,38 @@
 
 /* Home */
 "home.dryRunHelp" = "La simulación está activada: las limpiezas solo indican lo que eliminarían.";
-"home.levels" = "Niveles de limpieza";
-"home.level.nothing" = "Nada que limpiar";
+"home.levels" = "Míralo tú";
 "home.level.hint" = "Muestra todos los elementos encontrados en este nivel";
-"health.healthy" = "Buen estado";
 "health.gettingFull" = "Llenándose";
 "health.low" = "Poco espacio";
-"hero.availableOf" = "disponibles de %@";
-"hero.legend.used" = "Usado";
-"hero.legend.cleanable" = "Recuperable";
-"hero.legend.free" = "Libre";
-"hero.scan.count" = "%1$d de %2$d";
-"hero.notScanned.title" = "Descubre cuánto puedes recuperar";
-"hero.notScanned.body" = "Un análisis mide cachés y archivos sobrantes, ruta por ruta. Nunca elimina nada.";
-"hero.canBeCleaned" = "recuperables";
+"hero.notScanned.body" = "Un análisis muestra qué se puede ir y cuánto ocupa. Nunca borra nada.";
 "hero.cleaning" = "Limpiando…";
-"hero.afterClean" = "Después tendrás %@ libres";
-"hero.review" = "Revisar el nivel %@";
 "hero.rescanHelp" = "Volver a analizar (⌘R)";
 
 /* Cleanup levels */
-"level.name.safe" = "Seguro";
-"level.name.developer" = "Desarrollo";
-"level.name.deep" = "Profundo";
-"level.blurb.safe" = "Cachés, registros y Papelera. Se regenera solo.";
-"level.blurb.developer" = "Datos de compilación, simuladores, cachés de paquetes.";
-"level.blurb.deep" = "Instaladores, archivos, instantáneas. Se eligen a mano.";
 "level.selectAll" = "Seleccionar todo";
 "level.selectNone" = "No seleccionar nada";
 "level.notScanned.title" = "Aún sin analizar";
-"level.empty.title" = "Nada que limpiar aquí";
+"level.empty.title" = "Aquí no hay nada";
 "level.filter" = "Filtrar por nombre o ruta";
 "level.clearFilter" = "Borrar filtro";
 "level.noMatches" = "Nada coincide con «%@».";
 "level.bar.selected" = "%@ seleccionados";
 "level.bar.nothing" = "Nada seleccionado";
-"level.bar.skipping" = "Se omite %@ mientras esté abierto";
-"level.bar.pick" = "Marca los elementos que quieras eliminar";
+"level.bar.pick" = "Marca lo que quieras quitar";
 "level.bar.preview" = "Vista previa";
-"target.nothing" = "No se encontró nada";
 "target.showMore" = "Mostrar %d más";
-"path.untouchedSince" = "sin tocar %@";
+"path.untouchedSince" = "Último uso %@";
 
 /* Confirmation and receipt */
 "confirm.titleBytes" = "¿Limpiar %@?";
-"confirm.freeSpace" = "Espacio libre";
-"confirm.logNote" = "Cada ruta queda anotada en el registro de eliminaciones";
-"confirm.hideItems" = "Ocultar elementos";
-"confirm.action.deleteBytes" = "Eliminar %@";
 "toast.cleaned" = "%@ limpiados";
-"toast.trashed" = "%@ movidos a la Papelera";
+"toast.trashed" = "%@ movidos a la papelera";
 "toast.dryRun" = "Simulación: se limpiarían %@";
 "toast.dryRunBody" = "No se eliminó nada.";
-"toast.freeSpace" = "Espacio libre %1$@ → %2$@";
+"toast.freeSpace" = "Ahora hay %@ libres";
 "toast.undoHelp" = "Devolverlo todo a su sitio (⌘Z)";
-"insights.a11y.hint" = "Abre el nivel que contiene este elemento";
+"insights.a11y.hint" = "Abre la lista que lo contiene";
 
 /* Settings, redesigned */
 "settings.section.menuBar" = "Barra de menús";
@@ -236,7 +186,7 @@
 "settings.autoScanFrequency" = "Frecuencia";
 "settings.threshold" = "Umbral";
 "settings.dryRunCaption" = "Las limpiezas indican lo que eliminarían, sin eliminar nada.";
-"settings.moveToTrashCaption" = "Vacía la Papelera tú mismo para recuperar el espacio.";
+"settings.moveToTrashCaption" = "Instaladores antiguos y archivos de Xcode. El espacio vuelve cuando vacías la papelera.";
 "settings.logAge.title" = "Ofrecer registros del sistema de más de";
 "settings.about.tagline" = "Gratis y de código abierto.";
 "settings.about.source" = "Ver el código fuente";
@@ -246,10 +196,8 @@
 "memory.title" = "Memoria";
 "memory.reading" = "Leyendo la memoria…";
 "memory.subtitle" = "%@ de RAM · en directo";
-"memory.card.total" = "%@ de RAM";
 "memory.card.inUse" = "%1$@ en uso de %2$@";
 "memory.card.withSwap" = "%1$@ · %2$@ de intercambio";
-"memory.card.hint" = "Muestra las apps que más memoria usan";
 "memory.pressure.normal" = "Normal";
 "memory.pressure.warning" = "Elevada";
 "memory.pressure.critical" = "Alta";
@@ -257,7 +205,6 @@
 "memory.pressure.warningSentence" = "Presión elevada";
 "memory.pressure.criticalSentence" = "Presión alta";
 "memory.pressure.help" = "Presión de memoria: cuánto le cuesta a macOS encontrar memoria. Es esto, y no la memoria libre, lo que indica si al Mac le falta.";
-"memory.hero.label" = "Memoria física";
 "memory.hero.usedOf" = "en uso de %@";
 "memory.a11y.value" = "%1$@ en uso de %2$@, %3$@";
 "memory.legend.apps" = "Apps";
@@ -338,3 +285,52 @@
 "memory.confirm.relaunchSaveNote" = "Si tiene trabajo sin guardar, te preguntará antes.";
 "memory.card.idleApps" = "Sin usar últimamente: %@";
 "memory.card.freeHelp" = "Cerrar las apps que no usas últimamente. Dusty las muestra y pregunta antes.";
+
+/* Dusty 3 */
+"comeback.byItself" = "Vuelve solo";
+"comeback.download" = "Se vuelve a bajar si hace falta";
+"comeback.rebuild" = "Se vuelve a compilar si hace falta";
+"comeback.never" = "No vuelve";
+"confirm.noUndo" = "No se puede deshacer.";
+"confirm.permanent" = "%@: se borra al momento, sin deshacer.";
+"confirm.toTrash" = "%@: va a la papelera. El espacio vuelve cuando la vacías.";
+"disk.freeOf" = "libres de %@";
+"disk.legend.dust" = "Se puede ir";
+"disk.legend.files" = "Tus archivos";
+"hero.allClean" = "Ahora no hay nada que limpiar";
+"hero.allClean.body" = "Dusty sigue atento en segundo plano.";
+"hero.allClean.more" = "Lo fácil ya está. El resto necesita que lo mires tú.";
+"hero.clean" = "Limpiar %@";
+"hero.cleanNote" = "Solo lo que tus apps vuelven a crear solas. Puedes deshacerlo durante 30 segundos.";
+"level.bar.after" = "%@ libres después";
+"path.shared" = "Parecen %@, pero comparte casi todo con archivos que se quedan";
+"room.a11y.goal" = "Hacer sitio para %@";
+"room.goes" = "Esto se puede ir";
+"room.hint" = "Dusty elige lo que menos vas a echar de menos y te lo enseña antes.";
+"room.less" = "5 GB menos";
+"room.more" = "5 GB más";
+"room.missing" = "Todavía faltan %@";
+"room.need" = "Liberar";
+"room.noMore" = "Dusty no encontró nada más que sea grande. El resto del disco son tus archivos.";
+"room.question" = "¿Necesitas una cantidad concreta?";
+"room.reached" = "Con eso basta";
+"room.title" = "Hacer sitio";
+"room.trash" = "Papelera de hace más de 30 días";
+"room.yourCall" = "Son grandes, pero solo tú sabes si aún los necesitas.";
+"scan.found" = "%@ encontrados hasta ahora";
+"scan.looking" = "Buscando cosas que se pueden ir";
+"scan.stop" = "Parar";
+"target.a11y.hide" = "Oculta los elementos";
+"target.a11y.show" = "Muestra todos los elementos";
+"target.inUse" = "En uso por %@";
+"target.quit" = "Cerrar %@";
+"target.quitToClean" = "%1$@ está usando %2$@ de esto.";
+"toast.inTrash" = "%@ están en la papelera hasta que la vacíes.";
+"welcome.fact1" = "No puede tocar tus documentos, fotos ni correo.";
+"welcome.fact2" = "No toca un archivo mientras una app lo usa.";
+"welcome.fact3" = "Después de limpiar tienes 30 segundos para recuperarlo todo.";
+"panel.footer.lifetime" = "%@ limpiados hasta ahora";
+
+/* Dusty 3 */
+"target.partlyInUse" = "%1$@ más en uso por %2$@";
+"hero.quitForMore" = "Cierra %1$@ para limpiar %2$@ más.";

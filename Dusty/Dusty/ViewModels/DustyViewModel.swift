@@ -7,8 +7,24 @@ import CleanerEngine
 enum PanelRoute: Hashable {
     case home
     case level(CleanupLevel)
+    case makeRoom
     case memory
     case settings
+}
+
+/// Something the user asked to clean, waiting for the last confirmation: a whole level
+/// or a plan that makes room.
+struct CleanRequest: Identifiable, Equatable {
+    enum Source: Equatable {
+        case level(CleanupLevel)
+        case plan
+    }
+
+    let source: Source
+    let items: [ResolvedPath]
+    var id: String { items.map(\.id).joined() }
+
+    var bytes: Int64 { items.reduce(0) { $0 + $1.estimatedBytes } }
 }
 
 @MainActor
@@ -18,10 +34,21 @@ final class DustyViewModel: ObservableObject {
     @Published var scanResult: FullScanResult?
     @Published var isScanning = false
     @Published var isCleaning = false
-    @Published var cleaningLevel: CleanupLevel?
+    @Published var cleaningSource: CleanRequest.Source?
     @Published var lastDeletionResult: DeletionResult?
     @Published var errorMessage: String?
-    @Published var pendingConfirmationLevel: CleanupLevel?
+    @Published var pendingClean: CleanRequest?
+    /// When the last clean finished, so the dust can blow off the disk once.
+    @Published var dustClearedAt: Date?
+
+    /// How much space the user asked for on the "make room" screen.
+    @Published var roomGoal: Int64 = 20_000_000_000 {
+        didSet { if roomGoal != oldValue { replan() } }
+    }
+    @Published private(set) var roomPlan: RoomPlanner.Plan?
+    /// Items the user took out of the plan or added to it by hand.
+    @Published var planRemoved: Set<String> = []
+    @Published var planAdded: Set<String> = []
     @Published var scanProgress: ScanProgress?
     @Published var hasScannedOnce = false
     @Published var canUndo = false
@@ -54,14 +81,11 @@ final class DustyViewModel: ObservableObject {
     private var scanTask: Task<Void, Never>?
     private var undoEntries: [DeletionEntry] = []
     private var undoTask: Task<Void, Never>?
-    /// Level of the clean the current undo window belongs to, so undo can rescan it.
-    private var undoLevel: CleanupLevel = .safe
-    /// Whether the trashed items are purged when the undo window closes (reclaiming
-    /// space) or stay in the Trash because the user prefers emptying it themselves.
-    private var purgeAfterUndo = true
-    /// Whether the last clean was credited to the lifetime stats, so an undo only
-    /// reverses a figure that was actually recorded (keep-in-Trash cleans are not).
-    private var lastCleanRecordedInStats = false
+    /// Levels the current undo window touches, so undo can rescan them.
+    private var undoLevels: Set<CleanupLevel> = []
+    /// What the last clean added to the lifetime stats, so an undo takes back exactly that.
+    private var lastCreditedBytes: Int64 = 0
+    private var appObservers: [NSObjectProtocol] = []
     private var wasDiskLow = false
 
     private var autoScan: AutoScanController?
@@ -72,14 +96,14 @@ final class DustyViewModel: ObservableObject {
     private let freeSpaceDropTriggerBytes: Int64 = 2 * 1_073_741_824
 
     /// After a clean, macOS's "available" figure lags the real deletion by
-    /// seconds (and Safe items sit briefly in the Trash before being purged).
+    /// seconds (and items wait in the holding folder until the undo time is over).
     /// We project the reclaimed space immediately and hold this floor so the
     /// laggy OS value can't snap the number back down before it catches up.
     private var freeSpaceFloor: Int64?
     private var freeSpaceFloorExpiry: Date?
 
-    /// How long a clean stays undoable before its items are purged.
-    static let undoWindow: TimeInterval = 8
+    /// How long a clean stays undoable before its items are deleted for good.
+    static let undoWindow: TimeInterval = 30
 
     /// False for an inert model (rendered snapshots): no timers, no background
     /// scans, no notification hooks, and nothing measures the real disk.
@@ -97,6 +121,45 @@ final class DustyViewModel: ObservableObject {
             MenuBarPanel.open()
         }
         autoScan = AutoScanController(viewModel: self, settings: AppSettings.shared)
+        // A clean that could still be undone when Dusty quit was confirmed all the same.
+        let engine = self.engine
+        Task.detached(priority: .utility) { engine.purgeLeftovers() }
+        observeApps()
+    }
+
+    /// "In use by Spotify" has to go away when Spotify quits, and appear when it opens.
+    private func observeApps() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didLaunchApplicationNotification] {
+            appObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    // Helpers take a moment longer to exit than the app itself.
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    await self?.refreshUsage()
+                }
+            })
+        }
+    }
+
+    /// Ask again which items are in use, without measuring anything.
+    func refreshUsage() async {
+        guard startsServices, !isScanning, !isCleaning, let scan = scanResult, MenuBarPanel.isOpen else { return }
+        let fresh = await engine.refreshingUsage(of: scan)
+        // The user may have ticked something in the meantime: take over the usage only.
+        guard var current = scanResult, current.scannedAt == fresh.scannedAt else { return }
+        let usedBy = Dictionary(
+            fresh.targetResults.flatMap(\.resolvedPaths).map { ($0.id, $0.inUseBy) }, uniquingKeysWith: { first, _ in first })
+        for (level, result) in current.levelResults {
+            var targets = result.targetResults
+            for t in targets.indices {
+                for p in targets[t].resolvedPaths.indices {
+                    if let program = usedBy[targets[t].resolvedPaths[p].id] { targets[t].resolvedPaths[p].inUseBy = program }
+                }
+            }
+            current.levelResults[level] = LevelScanResult(level: level, targetResults: targets)
+        }
+        scanResult = current
+        replan()
     }
 
     func startAutoRefresh(interval: TimeInterval) {
@@ -179,7 +242,7 @@ final class DustyViewModel: ObservableObject {
 
     private func performBackgroundScan() async {
         let result = await engine.scan(levels: [.safe], sizingPolicy: .cached)
-        backgroundReclaimableBytes = result.levelResults[.safe]?.totalBytes ?? 0
+        backgroundReclaimableBytes = result.levelResults[.safe]?.selectedBytes ?? 0
         lastBackgroundScanAt = Date()
         freeSpaceAtLastBackgroundScan = freeSpaceBytes
         isBackgroundScanning = false
@@ -257,9 +320,7 @@ final class DustyViewModel: ObservableObject {
         lastBackgroundScanAt = Date()
         freeSpaceAtLastBackgroundScan = freeSpaceBytes
         if scanResult != nil {
-            for level in settings.autoCleanLevels {
-                await rescan(level: level, settings: settings)
-            }
+            await rescan(levels: Set(settings.autoCleanLevels), settings: settings)
         }
     }
 
@@ -306,14 +367,17 @@ final class DustyViewModel: ObservableObject {
         if clearResult { lastDeletionResult = nil }
         scanProgress = ScanProgress(
             completed: 0,
-            total: CleanupTargetRegistry.all.count,
+            total: 0,
             currentTargetName: L10n.t("panel.scan.starting", "Starting…")
         )
 
         let result = await engine.scan(options: settings.cleanerOptions, sizingPolicy: sizingPolicy) { [weak self] progress in
             Task { @MainActor in
-                guard self?.isScanning == true else { return }
-                self?.scanProgress = progress
+                guard let self, self.isScanning else { return }
+                // Reports arrive from several threads; never let the bar run backwards.
+                if let shown = self.scanProgress, progress.total > 0, shown.total == progress.total,
+                   shown.completed > progress.completed { return }
+                self.scanProgress = progress
             }
         }
 
@@ -326,6 +390,7 @@ final class DustyViewModel: ObservableObject {
         hasScannedOnce = true
         isScanning = false
         scanProgress = nil
+        replan()
         refreshAdvisories(for: result)
     }
 
@@ -343,25 +408,30 @@ final class DustyViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Clean
+
     func requestClean(level: CleanupLevel) {
-        guard !cleanablePaths(for: level).isEmpty else {
-            let blocking = blockingApps(for: level)
-            errorMessage = blocking.isEmpty
-                ? L10n.t("error.noSelection", "Select at least one item to clean.")
-                : L10n.f("error.quitApps", "Quit %@ to clean their caches.",
-                         blocking.formatted(.list(type: .and)))
-            return
-        }
-        pendingConfirmationLevel = level
+        request(CleanRequest(source: .level(level), items: cleanablePaths(for: level)), blockedBy: blockingApps(for: level))
     }
 
-    func confirmClean(level: CleanupLevel, settings: AppSettings) async {
-        let paths = cleanablePaths(for: level)
-        guard let levelResult = scanResult?.levelResults[level], !paths.isEmpty else {
-            pendingConfirmationLevel = nil
+    func requestPlanClean() {
+        request(CleanRequest(source: .plan, items: plannedItems), blockedBy: [])
+    }
+
+    private func request(_ request: CleanRequest, blockedBy apps: [String]) {
+        guard !request.items.isEmpty else {
+            errorMessage = apps.isEmpty
+                ? L10n.t("error.noSelection", "Select at least one item to clean.")
+                : L10n.f("error.quitApps", "Quit %@ to clean their caches.", apps.formatted(.list(type: .and)))
             return
         }
-        pendingConfirmationLevel = nil
+        pendingClean = request
+    }
+
+    func confirmClean(settings: AppSettings) async {
+        guard let request = pendingClean else { return }
+        pendingClean = nil
+        guard let scan = scanResult else { return }
         // Hold the process-wide gate so a Shortcuts action or scheduled auto-clean
         // cannot delete the same targets underneath this clean.
         guard CleanCoordinator.shared.beginClean() else {
@@ -371,87 +441,66 @@ final class DustyViewModel: ObservableObject {
         defer { CleanCoordinator.shared.endClean() }
         finalizeUndo()
         isCleaning = true
-        cleaningLevel = level
+        cleaningSource = request.source
         errorMessage = nil
 
-        var options = settings.cleanerOptions
-        options.cleanupLevel = level
-        let undoable = !options.dryRun
-        options.trashForUndo = undoable
-        // Developer/Deep items stay in the Trash after the undo window when the user
-        // prefers emptying it themselves; everything else purges to reclaim space.
-        let keepInTrashAfterUndo = level != .safe && settings.moveToTrashDefault
-
-        let result = await engine.delete(paths: paths, targets: levelResult.targetResults.map(\.target), options: options)
+        let options = settings.cleanerOptions
+        let targets = scan.targetResults.map(\.target)
+        let result = await engine.delete(paths: request.items, targets: targets, options: options)
         lastDeletionResult = result
-
-        // Instant feedback: project the reclaimed space the moment a clean actually
-        // frees disk (direct delete, or items that auto-purge from Trash after the
-        // undo window). Cleans whose items stay in the Trash don't free space until
-        // the Trash is emptied, so those just re-read the real figure.
-        let willReclaim = !options.dryRun && result.bytesFreed > 0 && !keepInTrashAfterUndo
-        if willReclaim {
-            let projected = freeSpaceBytes + result.bytesFreed
-            freeSpaceFloor = projected
-            freeSpaceFloorExpiry = Date().addingTimeInterval(20)
-            freeSpaceBytes = projected
-        } else {
-            refreshFreeSpace()
-        }
         isCleaning = false
-        cleaningLevel = nil
+        cleaningSource = nil
 
         if !result.skippedPaths.isEmpty && result.entries.isEmpty {
             errorMessage = L10n.t("error.cleanupFailed", "Cleanup failed: check permissions or try again.")
         }
 
-        // Only credit lifetime stats when this clean actually reclaims space now.
-        // "Keep in Trash" cleans (Developer/Deep) do not free disk until the user
-        // empties the Trash, which Dusty never observes, so crediting them would
-        // overstate the lifetime total. `willReclaim` is the same gate the projected
-        // free-space bump uses, keeping the receipt and the stat consistent.
-        if willReclaim {
-            CleanStatsStore.shared.record(level: level, bytes: result.bytesFreed, items: result.entries.count)
+        // Items in the Trash free nothing until the user empties it, so they count
+        // neither for the free space shown now nor for the lifetime total.
+        let freed = options.dryRun ? 0 : result.bytesFreed - result.bytesInTrash
+        lastCreditedBytes = max(0, freed)
+        if freed > 0 {
+            let projected = freeSpaceBytes + freed
+            freeSpaceFloor = projected
+            freeSpaceFloorExpiry = Date().addingTimeInterval(Self.undoWindow + 20)
+            freeSpaceBytes = projected
+            dustClearedAt = Date()
+            CleanStatsStore.shared.record(source: request.source, bytes: freed, items: result.entries.count)
+            RefillStore.shared.record(result)
+        } else {
+            refreshFreeSpace()
         }
-        lastCleanRecordedInStats = willReclaim
 
-        // Only items actually parked in the Trash can be undone or later purged.
-        // Permanent deletes (e.g. Empty Trash, which bypasses the Trash) are already gone.
-        let restorable = result.entries.filter { $0.trashedPath != nil }
-        let anyTrashed = result.entries.contains { $0.movedToTrash }
-        if undoable && !restorable.isEmpty {
-            undoEntries = restorable
-            undoLevel = level
-            purgeAfterUndo = !keepInTrashAfterUndo
+        let levels = Set(request.items.compactMap { CleanupTargetRegistry.target(id: $0.targetID)?.level })
+        let waiting = result.entries.filter { $0.trashedPath != nil }
+        if waiting.isEmpty {
+            canUndo = false
+            bannerStyle = .reclaimed
+        } else {
+            undoEntries = waiting
+            undoLevels = levels
             canUndo = true
             bannerStyle = .undoable
             undoDeadline = Date().addingTimeInterval(Self.undoWindow)
             scheduleUndoPurge()
-        } else {
-            canUndo = false
-            // Reflect what actually happened: if nothing went to the Trash, the space is
-            // already reclaimed even on a Safe-undo run that only emptied the Trash.
-            bannerStyle = anyTrashed ? .trashed : .reclaimed
         }
-
-        await rescan(level: level, settings: settings)
+        if request.source == .plan, route == .makeRoom { route = .home }
+        await rescan(levels: levels, settings: settings)
     }
 
-    /// Restore the just-trashed items of the last clean to their original locations.
+    /// Put the items of the last clean back where they were.
     func undoLastDeletion() {
         undoTask?.cancel()
         guard !undoEntries.isEmpty else { canUndo = false; return }
         let entries = undoEntries
-        let level = undoLevel
+        let levels = undoLevels
         undoEntries = []
         canUndo = false
         undoDeadline = nil
-        // The space comes back, so the lifetime stat must give it back too, but only
-        // if this clean was actually credited (keep-in-Trash cleans never were).
-        if lastCleanRecordedInStats, let undone = lastDeletionResult?.bytesFreed {
-            CleanStatsStore.shared.unrecordLast(bytes: undone)
-        }
-        lastCleanRecordedInStats = false
+        dustClearedAt = nil
+        // The space is taken again, so the lifetime total gives it back too.
+        if lastCreditedBytes > 0 { CleanStatsStore.shared.unrecordLast(bytes: lastCreditedBytes) }
+        lastCreditedBytes = 0
         lastDeletionResult = nil
         clearFreeSpaceFloor()
         let engine = self.engine
@@ -466,7 +515,7 @@ final class DustyViewModel: ObservableObject {
                 )
             }
             self.refreshFreeSpace()
-            await self.rescan(level: level, settings: AppSettings.shared)
+            await self.rescan(levels: levels, settings: AppSettings.shared)
         }
     }
 
@@ -479,9 +528,8 @@ final class DustyViewModel: ObservableObject {
         }
     }
 
-    /// Close the undo window: purge the trashed items to reclaim space, or leave them
-    /// in the Trash when the user prefers emptying it themselves (Developer/Deep with
-    /// the Trash preference on).
+    /// The undo time is over: delete what waits in the holding folder. Items in the Trash
+    /// stay there for the user to empty.
     private func finalizeUndo() {
         undoTask?.cancel()
         undoDeadline = nil
@@ -489,29 +537,80 @@ final class DustyViewModel: ObservableObject {
         let entries = undoEntries
         undoEntries = []
         canUndo = false
-        guard purgeAfterUndo else {
-            bannerStyle = .trashed
-            return
-        }
-        bannerStyle = .reclaimed
+        bannerStyle = lastCreditedBytes > 0 ? .reclaimed : .trashed
         let engine = self.engine
         Task {
-            _ = await Task.detached { engine.purge(entries) }.value
-            // The trashed items only leave disk now, after the undo window. Re-measure so
-            // the "reclaimed" receipt shows the real before -> after, not the pre-purge value
-            // (which was sampled while the items still sat in the Trash).
-            if let prev = self.lastDeletionResult {
+            _ = await Task.detached(priority: .utility) { engine.purge(entries) }.value
+            // The space only comes back now. Measure again, so the receipt shows the real
+            // figure and not the one from while the items were still waiting.
+            if let last = self.lastDeletionResult {
                 self.lastDeletionResult = DeletionResult(
-                    entries: prev.entries,
-                    bytesFreed: prev.bytesFreed,
-                    skippedPaths: prev.skippedPaths,
-                    freeSpaceBefore: prev.freeSpaceBefore,
+                    entries: last.entries,
+                    bytesFreed: last.bytesFreed,
+                    skippedPaths: last.skippedPaths,
+                    freeSpaceBefore: last.freeSpaceBefore,
                     freeSpaceAfter: self.diskMonitor.availableCapacityBytes()
                 )
             }
             self.refreshFreeSpace()
         }
     }
+
+    // MARK: - Making room
+
+    /// Work out a new plan. Items somebody removed or added by hand stay that way.
+    func replan() {
+        guard let scan = scanResult else { roomPlan = nil; return }
+        roomPlan = RoomPlanner.plan(goal: roomGoal, in: scan)
+    }
+
+    func openMakeRoom(goal: Int64) {
+        planRemoved = []
+        planAdded = []
+        roomGoal = goal
+        replan()
+        open(.makeRoom)
+    }
+
+    var plannedItems: [ResolvedPath] {
+        guard let scan = scanResult, let plan = roomPlan else { return [] }
+        let picked = plan.picked.subtracting(planRemoved).union(planAdded)
+        return scan.targetResults.flatMap(\.resolvedPaths).filter { picked.contains($0.id) && $0.inUseBy == nil }
+    }
+
+    func togglePlanned(_ item: ResolvedPath) {
+        if roomPlan?.picked.contains(item.id) == true {
+            planRemoved.formSymmetricDifference([item.id])
+        } else {
+            planAdded.formSymmetricDifference([item.id])
+        }
+    }
+
+    /// The most a plan can reach without asking for anything irreplaceable.
+    var reachableBytes: Int64 { scanResult.map { RoomPlanner.reachableBytes(in: $0) } ?? 0 }
+
+    /// Three round amounts that make sense for what this Mac has to give.
+    var suggestedGoals: [Int64] {
+        let gigabyte: Int64 = 1_000_000_000
+        let steps: [Int64] = [5, 10, 20, 30, 50, 75, 100, 150, 200, 300].map { $0 * gigabyte }
+        let safe = cleanableBytes(for: .safe)
+        let fitting = steps.filter { $0 > safe && $0 <= reachableBytes }
+        guard fitting.count > 3 else { return fitting }
+        return [fitting[0], fitting[fitting.count / 2], fitting[fitting.count - 1]]
+    }
+
+    // MARK: - Apps in the way
+
+    /// The running app behind an "in use by" name, when it is one a person can quit.
+    func quittableApp(named name: String) -> NSRunningApplication? {
+        NSWorkspace.shared.runningApplications.first { app in
+            app.activationPolicy == .regular && app.processIdentifier != getpid()
+                && app.bundleURL?.deletingPathExtension().lastPathComponent == name
+        }
+    }
+
+    /// Quit it the way ⌘Q does. The list updates once it is gone.
+    func quit(_ app: NSRunningApplication) { app.terminate() }
 
     func handleCleanSafeFromNotification() {
         route = .home
@@ -522,16 +621,17 @@ final class DustyViewModel: ObservableObject {
         }
     }
 
-    /// Refresh just one level's results in place (cheaper than a full rescan).
-    private func rescan(level: CleanupLevel, settings: AppSettings) async {
-        let result = await engine.scan(levels: [level], options: settings.cleanerOptions)
-        guard var scan = scanResult, let updated = result.levelResults[level] else { return }
-        scan.levelResults[level] = updated
-        scanResult = FullScanResult(levelResults: scan.levelResults)
+    /// Refresh some levels in place (cheaper than a full scan).
+    private func rescan(levels: Set<CleanupLevel>, settings: AppSettings) async {
+        guard !levels.isEmpty else { return }
+        let result = await engine.scan(levels: levels, options: settings.cleanerOptions)
+        guard let scan = scanResult else { return }
+        scanResult = FullScanResult(levelResults: scan.levelResults.merging(result.levelResults) { _, new in new })
+        replan()
     }
 
     func cancelConfirmation() {
-        pendingConfirmationLevel = nil
+        pendingClean = nil
     }
 
     func togglePathSelection(level: CleanupLevel, targetID: String, pathID: String) {
@@ -558,14 +658,29 @@ final class DustyViewModel: ObservableObject {
 
     // MARK: - Reclaimable summary
 
-    /// Total bytes found across every level (what the user could reclaim).
-    var totalReclaimableBytes: Int64 { scanResult?.totalBytes ?? 0 }
+    /// What could go right now across every level: everything no program is using.
+    var totalReclaimableBytes: Int64 { scanResult?.availableBytes ?? 0 }
 
     func reclaimableBytes(for level: CleanupLevel) -> Int64 {
-        scanResult?.levelResults[level]?.totalBytes ?? 0
+        scanResult?.levelResults[level]?.availableBytes ?? 0
+    }
+
+    /// The apps worth quitting for a larger clean at the safe level, and what that adds.
+    /// Only apps a person can quit, only when it is worth the trouble.
+    var worthQuitting: (apps: [String], bytes: Int64)? {
+        guard let safe = scanResult?.levelResults[.safe] else { return nil }
+        var held: [String: Int64] = [:]
+        for target in safe.targetResults { held.merge(target.busyBytes, uniquingKeysWith: +) }
+        let apps = held.filter { $0.value >= 1_000_000_000 && quittableApp(named: $0.key) != nil }
+            .sorted { $0.value > $1.value }
+            .prefix(2)
+        return apps.isEmpty ? nil : (apps.map(\.key), apps.reduce(0) { $0 + $1.value })
     }
 
     var hasReclaimableSpace: Bool { totalReclaimableBytes > 0 }
+
+    /// Space the scan has found so far, while it runs.
+    var bytesFoundSoFar: Int64 { scanProgress?.bytesFound ?? 0 }
 
     /// One-tap: clean every safe item (all auto-selected) after confirmation.
     func cleanSafe() { requestClean(level: .safe) }
@@ -574,44 +689,26 @@ final class DustyViewModel: ObservableObject {
         scanResult?.levelResults[level]
     }
 
+    /// Programs that keep something ticked at this level busy.
     func blockingApps(for level: CleanupLevel) -> [String] {
-        guard let result = scanResult?.levelResults[level] else { return [] }
-        let blocked = blockedTargetIDs(for: level)
-        let names = result.targetResults
-            .filter { blocked.contains($0.id) && $0.resolvedPaths.contains(where: \.isSelected) }
-            .compactMap { $0.target.requiresAppClosed }
-        return Array(Set(names)).sorted()
+        scanResult?.levelResults[level]?.runningAppsToQuit ?? []
     }
 
     func canClean(level: CleanupLevel) -> Bool {
         !cleanablePaths(for: level).isEmpty
     }
 
-    /// Target IDs whose required app is currently open: these are skipped, not blocked.
-    func blockedTargetIDs(for level: CleanupLevel) -> Set<String> {
-        guard let result = scanResult?.levelResults[level] else { return [] }
-        return Set(result.targetResults.compactMap { tr in
-            let t = tr.target
-            guard t.requiresAppClosed != nil || t.requiresAppBundleID != nil,
-                  AppProcessChecker.isRunning(name: t.requiresAppClosed, bundleID: t.requiresAppBundleID)
-            else { return nil }
-            return tr.id
-        })
-    }
-
-    /// Selected paths excluding those whose app is open.
+    /// What is ticked and not in use.
     func cleanablePaths(for level: CleanupLevel) -> [ResolvedPath] {
-        guard let result = scanResult?.levelResults[level] else { return [] }
-        let blocked = blockedTargetIDs(for: level)
-        return result.selectedPaths.filter { !blocked.contains($0.targetID) }
+        scanResult?.levelResults[level]?.selectedPaths ?? []
     }
 
     func cleanableBytes(for level: CleanupLevel) -> Int64 {
         cleanablePaths(for: level).reduce(0) { $0 + $1.estimatedBytes }
     }
 
-    func hasPermissionIssues(for level: CleanupLevel) -> Bool {
-        scanResult?.levelResults[level]?.hasPermissionErrors ?? false
+    var needsFullDiskAccess: Bool {
+        scanResult?.levelResults.values.contains(where: \.needsFullDiskAccess) ?? false
     }
 
     func openDeletionLog() {

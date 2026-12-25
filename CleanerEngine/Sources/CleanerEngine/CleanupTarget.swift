@@ -219,9 +219,21 @@ public struct TargetScanResult: Identifiable, Codable, Sendable {
         resolvedPaths.filter(\.willBeCleaned).count
     }
 
-    /// Programs that keep part of this target busy.
+    /// What could go right now: everything no program is using.
+    public var availableBytes: Int64 {
+        resolvedPaths.filter { $0.inUseBy == nil }.reduce(0) { $0 + $1.estimatedBytes }
+    }
+
+    /// Bytes held by each program that keeps part of this target busy.
+    public var busyBytes: [String: Int64] {
+        resolvedPaths.reduce(into: [:]) { held, path in
+            if let program = path.inUseBy { held[program, default: 0] += path.estimatedBytes }
+        }
+    }
+
+    /// Those programs, the one holding the most first.
     public var usedBy: [String] {
-        Array(Set(resolvedPaths.compactMap(\.inUseBy))).sorted()
+        busyBytes.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map(\.key)
     }
 }
 
@@ -234,6 +246,10 @@ public struct LevelScanResult: Codable, Sendable {
         self.level = level
         self.targetResults = targetResults
         self.totalBytes = targetResults.reduce(0) { $0 + $1.totalBytes }
+    }
+
+    public var availableBytes: Int64 {
+        targetResults.reduce(0) { $0 + $1.availableBytes }
     }
 
     public var selectedBytes: Int64 {
@@ -271,6 +287,10 @@ public struct FullScanResult: Codable, Sendable {
         self.levelResults = levelResults
         self.scannedAt = scannedAt
         self.totalBytes = levelResults.values.reduce(0) { $0 + $1.totalBytes }
+    }
+
+    public var availableBytes: Int64 {
+        levelResults.values.reduce(0) { $0 + $1.availableBytes }
     }
 
     public var targetResults: [TargetScanResult] {
@@ -331,6 +351,11 @@ public struct DeletionResult: Sendable {
     public let skippedPaths: [(path: String, reason: String)]
     public let freeSpaceBefore: Int64
     public let freeSpaceAfter: Int64
+
+    /// The part of `bytesFreed` that only comes back once the Trash is emptied.
+    public var bytesInTrash: Int64 {
+        entries.filter(\.movedToTrash).reduce(0) { $0 + $1.bytes }
+    }
 
     public init(
         entries: [DeletionEntry],

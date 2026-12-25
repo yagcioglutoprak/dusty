@@ -84,8 +84,12 @@ enum SnapshotMode {
     }
 
     static var outputDirectory: URL? {
+        value(after: flag).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    static func value(after flag: String) -> String? {
         let args = CommandLine.arguments
         guard let index = args.firstIndex(of: flag), index + 1 < args.count else { return nil }
-        return URL(fileURLWithPath: args[index + 1], isDirectory: true)
+        return args[index + 1]
     }
 }

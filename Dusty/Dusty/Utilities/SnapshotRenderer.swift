@@ -14,7 +14,7 @@ import CleanerEngine
 @MainActor
 enum SnapshotRenderer {
     enum Shot: String, CaseIterable {
-        case welcome, home, scanning, level, confirm, cleaned, settings, memory, memoryConfirm, memoryRelaunch, memoryFreed,
+        case welcome, home, scanning, level, developer, deep, room, roomShort, confirm, cleaned, settings, memory, memoryConfirm, memoryRelaunch, memoryFreed,
              memoryCards
     }
 
@@ -28,7 +28,11 @@ enum SnapshotRenderer {
         let updater = Updater(startingUpdater: false)
         SnapshotFixtures.installStats()
 
+        // `--only light`, `--only dark` or `--only demo` renders one part, so three runs
+        // can share the work.
+        let only = SnapshotMode.value(after: "--only")
         let appearances: [(NSAppearance.Name, String)] = [(NSAppearance.Name.darkAqua, "dark"), (NSAppearance.Name.aqua, "light")]
+            .filter { only == nil || only == $0.1 }
         for (appearanceName, suffix) in appearances {
             var rendered: [Shot: NSBitmapImageRep] = [:]
             for scene in Shot.allCases {
@@ -41,7 +45,7 @@ enum SnapshotRenderer {
                             appearance: appearanceName)
                 // The level screen highlights the target an insight pointed at, then
                 // fades the highlight; wait it out so the shot shows the resting state.
-                try? await Task.sleep(nanoseconds: scene == .level ? 3_000_000_000 : 1_200_000_000)
+                try? await Task.sleep(nanoseconds: scene == .developer ? 3_200_000_000 : 1_200_000_000)
                 let captured = stage.capture()
                 stage.close()
                 guard let rep = captured else {
@@ -53,7 +57,7 @@ enum SnapshotRenderer {
             }
 
             let dark = appearanceName == .darkAqua
-            let tour: [Shot] = [.home, .level, .confirm, .settings]
+            let tour: [Shot] = [.home, .room, .developer, .confirm]
             let reps = tour.compactMap { rendered[$0] }
             if reps.count == tour.count, let overview = composite(reps, dark: dark, margin: 56) {
                 write(overview, to: directory.appendingPathComponent("overview-\(suffix).png"))
@@ -63,93 +67,145 @@ enum SnapshotRenderer {
             }
         }
 
-        await renderDemo(to: directory.appendingPathComponent("demo-frames", isDirectory: true),
-                         settings: settings, updater: updater)
+        if only == nil || only == "demo" {
+            await renderDemo(to: directory.appendingPathComponent("demo-frames", isDirectory: true),
+                             settings: settings, updater: updater)
+        }
+
+        if only == "icon" { renderIcon(to: directory) }
+        if only == "live" { await renderLive(to: directory, settings: settings, updater: updater) }
 
         settings.hasSeenWelcome = hadSeenWelcome
         print("snapshot: wrote \(directory.path)")
     }
 
+    // MARK: - Live
+
+    /// The panel on this Mac's real disk, for checking a change against more than
+    /// fixtures. It scans and never cleans.
+    private static func renderLive(to directory: URL, settings: AppSettings, updater: Updater) async {
+        settings.hasSeenWelcome = true
+        let model = DustyViewModel(startsServices: true)
+        let memory = SnapshotFixtures.memory(for: .home)
+        let stage = Stage(MainPanelView(viewModel: model, settings: settings, updater: updater, memory: memory),
+                          appearance: .aqua)
+        func shoot(_ name: String, settle: UInt64 = 900_000_000) async {
+            try? await Task.sleep(nanoseconds: settle)
+            if let rep = stage.capture() { write(rep, to: directory.appendingPathComponent("live-\(name).png")) }
+        }
+        let start = Date()
+        await shoot("scanning", settle: 2_500_000_000)
+        while model.isScanning { try? await Task.sleep(nanoseconds: 100_000_000) }
+        print("snapshot: scanned in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+        await shoot("home")
+        for level in CleanupLevel.allCases {
+            model.focusedTargetID = model.levelResult(for: level)?.targetResults.max { $0.totalBytes < $1.totalBytes }?.id
+            model.route = .level(level)
+            await shoot("level-\(level.rawValue)", settle: 3_000_000_000)
+        }
+        model.openMakeRoom(goal: 50_000_000_000)
+        await shoot("room")
+        stage.close()
+    }
+
+    // MARK: - App icon
+
+    /// The app icon in every size the asset catalog needs, drawn from the same mark the
+    /// panel shows. On Apple's grid: the plate takes 824 of 1024 points.
+    private static func renderIcon(to directory: URL) {
+        for pixels in [16, 32, 64, 128, 256, 512, 1024] {
+            let side = CGFloat(pixels)
+            // Small sizes fill more of the square, or the mark turns to mush.
+            let plate = side * (pixels <= 32 ? 0.94 : 824.0 / 1024)
+            let renderer = ImageRenderer(content:
+                BrandMark(size: plate)
+                    .compositingGroup()
+                    .shadow(color: .black.opacity(pixels <= 32 ? 0 : 0.28), radius: side * 0.012, y: side * 0.009)
+                    .frame(width: side, height: side)
+            )
+            renderer.scale = 1
+            guard let image = renderer.cgImage else { continue }
+            write(NSBitmapImageRep(cgImage: image), to: directory.appendingPathComponent("icon_\(pixels).png"))
+        }
+    }
+
     // MARK: - Demo animation
 
-    /// The README demo: first run, a scan filling up, the results, a Safe clean
-    /// with its undo ring emptying, then a level up close. Written as numbered
-    /// PNG frames at 20 fps for gifski. Screen changes are composited here
-    /// rather than captured mid-animation, so every frame is deterministic.
+    /// The README demo: a scan filling the bar with dust, a clean that blows it off, and
+    /// a plan for a certain amount of space. Written as numbered PNG frames at 20 fps for
+    /// gifski. Screen changes are composited here rather than captured mid-animation, so
+    /// every frame is deterministic.
     private static func renderDemo(to directory: URL, settings: AppSettings, updater: Updater) async {
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let reel = Reel(directory: directory)
-        let appearance = NSAppearance.Name.darkAqua
-
         let memory = SnapshotFixtures.memory(for: .home)
-        func stage(_ model: DustyViewModel, welcome: Bool = false) -> Stage {
-            settings.hasSeenWelcome = !welcome
-            return Stage(MainPanelView(viewModel: model, settings: settings, updater: updater, memory: memory),
-                         appearance: appearance)
-        }
+        settings.hasSeenWelcome = true
 
-        func still(_ model: DustyViewModel, welcome: Bool = false, settle: UInt64 = 900_000_000) async -> NSBitmapImageRep? {
-            let shot = stage(model, welcome: welcome)
+        func stage(_ model: DustyViewModel) -> Stage {
+            Stage(MainPanelView(viewModel: model, settings: settings, updater: updater, memory: memory),
+                  appearance: .darkAqua)
+        }
+        func still(_ model: DustyViewModel, settle: UInt64 = 900_000_000) async -> NSBitmapImageRep? {
+            let shot = stage(model)
             try? await Task.sleep(nanoseconds: settle)
             let rep = shot.capture()
             shot.close()
             return rep
         }
 
-        // 1. First run.
-        guard let welcome = await still(SnapshotFixtures.model(for: .welcome), welcome: true, settle: 1_500_000_000) else { return }
-        reel.hold(welcome, frames: 28)
-
-        // 2. The first scan, one target at a time.
+        // 1. A scan: the dust it finds piles up on the bar.
         let scanning = SnapshotFixtures.model(for: .scanning)
+        let found = SnapshotFixtures.scan().totalBytes
         let names = CleanupTargetRegistry.all.map(\.localizedName)
         let scanStage = stage(scanning)
         var scanFrames: [NSBitmapImageRep] = []
-        let steps = 16
+        let steps = 22
         for step in 0..<steps {
-            let done = min(names.count, Int((Double(step) / Double(steps - 1) * Double(names.count)).rounded()))
-            scanning.scanProgress = ScanProgress(completed: done, total: names.count,
-                                                 currentTargetName: names[min(done, names.count - 1)])
-            try? await Task.sleep(nanoseconds: step == 0 ? 1_000_000_000 : 300_000_000)
+            let share = Double(step) / Double(steps - 1)
+            scanning.scanProgress = ScanProgress(
+                completed: Int(share * 640), total: 640, bytesFound: Int64(Double(found) * share * share),
+                currentTargetName: names[min(names.count - 1, Int(share * Double(names.count)))])
+            try? await Task.sleep(nanoseconds: step == 0 ? 1_000_000_000 : 420_000_000)
             if let rep = scanStage.capture() { scanFrames.append(rep) }
         }
         scanStage.close()
-        guard let firstScan = scanFrames.first, let lastScan = scanFrames.last else { return }
-        reel.transition(from: welcome, to: firstScan, frames: 8, style: .crossfade)
+        guard let lastScan = scanFrames.last else { return }
         for frame in scanFrames { reel.hold(frame, frames: 2) }
 
-        // 3. What it found.
+        // 2. What can go, and the question before anything does.
         guard let home = await still(SnapshotFixtures.model(for: .home)) else { return }
-        reel.transition(from: lastScan, to: home, frames: 8, style: .crossfade)
-        reel.hold(home, frames: 36)
-
-        // 4. Clean Safe asks first.
+        reel.transition(from: lastScan, to: home, frames: 6, style: .crossfade)
+        reel.hold(home, frames: 30)
         guard let confirm = await still(SnapshotFixtures.model(for: .confirm)) else { return }
         reel.transition(from: home, to: confirm, frames: 7, style: .crossfade)
-        reel.hold(confirm, frames: 30)
+        reel.hold(confirm, frames: 28)
 
-        // 5. Cleaned, with the undo ring emptying in real time.
-        let cleaned = SnapshotFixtures.cleanedModel()
-        let cleanedStage = stage(cleaned)
-        try? await Task.sleep(nanoseconds: 800_000_000)
-        cleaned.undoDeadline = Date().addingTimeInterval(DustyViewModel.undoWindow)
-        var ringFrames: [NSBitmapImageRep] = []
-        for _ in 0..<14 {
-            try? await Task.sleep(nanoseconds: 220_000_000)
-            if let rep = cleanedStage.capture() { ringFrames.append(rep) }
+        // 3. The dust blows off, and the undo ring starts to empty.
+        let cleaned = SnapshotFixtures.model(for: .home)
+        let cleanStage = stage(cleaned)
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        SnapshotFixtures.showCleaned(cleaned)
+        var windFrames: [NSBitmapImageRep] = []
+        let start = Date()
+        while Date().timeIntervalSince(start) < DustyTheme.dustDuration + 0.4 {
+            if let rep = cleanStage.capture() { windFrames.append(rep) }
+            try? await Task.sleep(nanoseconds: 15_000_000)
         }
-        cleanedStage.close()
-        guard let firstRing = ringFrames.first, let lastRing = ringFrames.last else { return }
-        reel.transition(from: confirm, to: firstRing, frames: 7, style: .crossfade)
-        for frame in ringFrames { reel.hold(frame, frames: 3) }
+        for _ in 0..<8 {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if let rep = cleanStage.capture() { windFrames.append(rep) }
+        }
+        cleanStage.close()
+        guard let firstWind = windFrames.first, let lastWind = windFrames.last else { return }
+        reel.transition(from: confirm, to: firstWind, frames: 4, style: .crossfade)
+        for (index, frame) in windFrames.enumerated() { reel.hold(frame, frames: index < windFrames.count - 8 ? 1 : 3) }
 
-        // 6. A level up close, then back to the start.
-        guard let level = await still(SnapshotFixtures.levelAfterClean(), settle: 3_000_000_000) else { return }
-        reel.transition(from: lastRing, to: level, frames: 9, style: .push)
-        reel.hold(level, frames: 40)
-        reel.transition(from: level, to: welcome, frames: 10, style: .crossfade)
-
+        // 4. "Free up 50 GB."
+        guard let room = await still(SnapshotFixtures.model(for: .room)) else { return }
+        reel.transition(from: lastWind, to: room, frames: 9, style: .push)
+        reel.hold(room, frames: 46)
+        reel.transition(from: room, to: scanFrames[0], frames: 10, style: .crossfade)
         print("snapshot: demo has \(reel.count) frames")
     }
 
@@ -183,8 +239,8 @@ enum SnapshotRenderer {
         return out
     }
 
-    /// Panels side by side on a soft brand backdrop, with rounded corners and a
-    /// window shadow, the way they look over a desktop.
+    /// Panels side by side on the brand color, with rounded corners and a window
+    /// shadow, the way they look over a desktop.
     fileprivate static func composite(_ reps: [NSBitmapImageRep], dark: Bool, margin: CGFloat,
                                       solidBackground: NSColor? = nil) -> NSBitmapImageRep? {
         let gap: CGFloat = 36
@@ -197,10 +253,8 @@ enum SnapshotRenderer {
                 solidBackground.setFill()
                 bounds.fill()
             } else {
-                let colors: [NSColor] = dark
-                    ? [NSColor(hex: 0x0B1026), NSColor(hex: 0x172554), NSColor(hex: 0x2E1065)]
-                    : [NSColor(hex: 0xE0F2FE), NSColor(hex: 0xDBEAFE), NSColor(hex: 0xEDE9FE)]
-                NSGradient(colors: colors)?.draw(in: bounds, angle: -30)
+                NSColor(hex: dark ? 0x0B0A07 : 0xF3CF3A).setFill()
+                bounds.fill()
             }
 
             for (index, rep) in reps.enumerated() {
@@ -233,7 +287,7 @@ enum SnapshotRenderer {
     /// One demo frame: the panel with rounded corners on a flat dark ground
     /// (flat, because a gradient bands badly in a 256-color GIF).
     fileprivate static func poster(_ rep: NSBitmapImageRep) -> NSBitmapImageRep? {
-        composite([rep], dark: true, margin: 22, solidBackground: NSColor(hex: 0x0D1222))
+        composite([rep], dark: true, margin: 22, solidBackground: NSColor(hex: 0x0B0A07))
     }
 
     /// The in-between frame of a screen change at progress `t` (0...1).
@@ -243,7 +297,7 @@ enum SnapshotRenderer {
         let e = t < 0.5 ? 2 * t * t : 1 - u * u / 2
         let rect = NSRect(origin: .zero, size: panelSize)
         return draw(size: panelSize) {
-            NSColor(hex: 0x111215).setFill()
+            NSColor(hex: 0x15140F).setFill()
             rect.fill()
             switch style {
             case .crossfade:
@@ -376,10 +430,14 @@ private final class Reel {
 /// data, and a couple of forgotten installers.
 @MainActor
 private enum SnapshotFixtures {
+    /// Binary units, for memory.
     static let gb: Int64 = 1_073_741_824
     static let mb: Int64 = 1_048_576
-    static let totalBytes: Int64 = 494_384_795_648
-    static let freeBytes: Int64 = 86 * gb + 420 * mb
+    /// Decimal units, the way macOS counts disk space.
+    static let dgb: Int64 = 1_000_000_000
+    static let dmb: Int64 = 1_000_000
+    static let totalBytes: Int64 = 494_380_000_000
+    static let freeBytes: Int64 = 61_300_000_000
 
     static func installStats() {
         let now = Date()
@@ -391,13 +449,12 @@ private enum SnapshotFixtures {
                 CleanRecord(date: now.addingTimeInterval(-3600 * 20), level: 1, bytes: 9 * gb + 610 * mb, items: 41),
                 CleanRecord(date: now.addingTimeInterval(-86400 * 3), level: 2, bytes: 14 * gb + 200 * mb, items: 12),
                 CleanRecord(date: now.addingTimeInterval(-86400 * 9), level: 1, bytes: 6 * gb + 80 * mb, items: 33),
-                CleanRecord(date: now.addingTimeInterval(-86400 * 16), level: 3, bytes: 3 * gb + 700 * mb, items: 2)
+                CleanRecord(date: now.addingTimeInterval(-86400 * 16), level: 0, bytes: 30 * dgb + 700 * dmb, items: 22)
             ]
         )
     }
 
     static func model(for scene: SnapshotRenderer.Shot) -> DustyViewModel {
-        if scene == .cleaned { return cleanedModel() }
         let model = DustyViewModel(startsServices: false)
         model.freeSpaceBytes = freeBytes
         model.totalSpaceBytes = totalBytes
@@ -407,21 +464,32 @@ private enum SnapshotFixtures {
             break
         case .scanning:
             model.isScanning = true
-            model.scanProgress = ScanProgress(completed: 23, total: 61, currentTargetName: "Xcode DerivedData")
-        case .home, .level, .confirm, .cleaned, .settings, .memory, .memoryConfirm, .memoryRelaunch, .memoryFreed,
-             .memoryCards:
+            model.scanProgress = ScanProgress(
+                completed: 240, total: 640, bytesFound: 31 * dgb + 400 * dmb,
+                currentTargetName: CleanupTargetRegistry.target(id: "gradle-cache")?.localizedName ?? "")
+        default:
             model.scanResult = scan()
             model.hasScannedOnce = true
             model.advisories = advisories
-            model.diskForecast = DiskForecast(consumedBytesPerDay: 2 * gb + 200 * mb, daysUntilFull: 39)
+            model.diskForecast = DiskForecast(consumedBytesPerDay: 1 * dgb + 600 * dmb, daysUntilFull: 38)
         }
 
         switch scene {
         case .level:
+            model.route = .level(.safe)
+        case .developer:
             model.route = .level(.developer)
-            model.focusedTargetID = "xcode-derived-data"
+            model.focusedTargetID = "pnpm-cache"
+        case .deep:
+            model.route = .level(.deep)
+        case .room:
+            model.openMakeRoom(goal: 50 * dgb)
+        case .roomShort:
+            model.openMakeRoom(goal: 90 * dgb)
         case .confirm:
-            model.pendingConfirmationLevel = .safe
+            model.requestClean(level: .safe)
+        case .cleaned:
+            showCleaned(model)
         case .settings:
             model.route = .settings
         case .memory, .memoryConfirm, .memoryRelaunch, .memoryFreed:
@@ -557,16 +625,16 @@ private enum SnapshotFixtures {
         )
     }
 
-    /// Right after a Safe clean: the Safe level is empty, the space is back, and
-    /// the receipt's undo window is open.
-    static func cleanedModel() -> DustyViewModel {
-        let model = levelAfterClean()
-        let freed = scan().levelResults[.safe]?.totalBytes ?? 0
-        model.route = .home
-        model.focusedTargetID = nil
+    /// Right after a Safe clean: that level is empty, the space is back, and the receipt's
+    /// undo window is open.
+    static func showCleaned(_ model: DustyViewModel) {
+        let freed = scan().levelResults[.safe]?.selectedBytes ?? 0
+        model.freeSpaceBytes = freeBytes + freed
+        model.scanResult = scan(safeCleaned: true)
+        model.dustClearedAt = Date()
         model.lastDeletionResult = DeletionResult(
             entries: [DeletionEntry(path: "~/Library/Caches/com.spotify.client", bytes: freed,
-                                    movedToTrash: true, dryRun: false, trashedPath: "/tmp/x", targetID: "user-caches")],
+                                    movedToTrash: false, dryRun: false, trashedPath: "/tmp/x", targetID: "user-caches")],
             bytesFreed: freed,
             skippedPaths: [],
             freeSpaceBefore: freeBytes,
@@ -575,39 +643,27 @@ private enum SnapshotFixtures {
         model.bannerStyle = .undoable
         model.canUndo = true
         model.undoDeadline = Date().addingTimeInterval(DustyViewModel.undoWindow)
-        return model
     }
 
-    /// The Developer level after the Safe clean, opened from its insight.
-    static func levelAfterClean() -> DustyViewModel {
-        let model = DustyViewModel(startsServices: false)
-        let freed = scan().levelResults[.safe]?.totalBytes ?? 0
-        model.totalSpaceBytes = totalBytes
-        model.freeSpaceBytes = freeBytes + freed
-        model.scanResult = scan(safeCleaned: true)
-        model.hasScannedOnce = true
-        model.advisories = advisories
-        model.diskForecast = DiskForecast(consumedBytesPerDay: 2 * gb + 200 * mb, daysUntilFull: 39)
-        model.route = .level(.developer)
-        model.focusedTargetID = "xcode-derived-data"
-        return model
-    }
-
-    private static let advisories: [Advisory] = [
-        Advisory(id: "orphan-unity-cache", title: "Unity cache left behind",
-                 detail: "Unity does not appear to be installed anymore, but 4.2 GB of its data is still on disk.",
-                 targetID: "unity-cache", bytes: 4 * gb + 200 * mb),
-        Advisory(id: "stale-gradle-cache", title: "Gradle cache untouched for 142 days",
-                 detail: "Nothing has written to this cache since May 3. 1.9 GB would regenerate only if something needs it.",
-                 targetID: "gradle-cache", bytes: 1 * gb + 900 * mb)
-    ]
+    private static let advisories: [Advisory] = SmartAdvisor(applicationsDirectories: ["/nowhere"]).advisories(for: scan())
+        .filter { $0.id == "orphan-unity-cache" || $0.id.hasPrefix("stale-") }
 
     private static func registryTarget(_ id: String) -> CleanupTarget? {
         CleanupTargetRegistry.all.first { $0.id == id }
     }
 
-    /// (display name, path under home, size, selected, days since last write)
-    private typealias Item = (name: String, path: String, bytes: Int64, selected: Bool, age: Double)
+    /// One item: its name, its path under home, what it gives back, and how long ago it
+    /// was used. The rest is for the special cases.
+    private struct Item {
+        let name: String
+        let path: String
+        let bytes: Int64
+        let age: Double
+        var ticked = true
+        var onDisk: Int64?
+        var usedBy: String?
+        var kept: [String] = []
+    }
 
     private static func result(_ id: String, _ items: [Item]) -> TargetScanResult? {
         guard let target = registryTarget(id) else { return nil }
@@ -619,8 +675,11 @@ private enum SnapshotFixtures {
                 displayName: item.name,
                 targetID: id,
                 estimatedBytes: item.bytes,
-                isSelected: item.selected,
-                lastModified: Date().addingTimeInterval(-86400 * item.age)
+                onDiskBytes: item.onDisk,
+                isSelected: item.ticked && !target.needsUserSelection,
+                lastModified: Date().addingTimeInterval(-86400 * item.age),
+                inUseBy: item.usedBy,
+                keptPaths: item.kept
             )
         }
         return TargetScanResult(target: target, resolvedPaths: paths)
@@ -632,51 +691,78 @@ private enum SnapshotFixtures {
         return LevelScanResult(level: level, targetResults: targets)
     }
 
+    private static func cache(_ id: String, _ megabytes: Int64, age: Double, usedBy: String? = nil) -> Item {
+        Item(name: id, path: "~/Library/Caches/\(id)", bytes: megabytes * dmb, age: age, usedBy: usedBy)
+    }
+
     static func scan(safeCleaned: Bool = false) -> FullScanResult {
-        let safe = safeCleaned ? level(.safe, []) : level(.safe, [
+        let busySafe = result("safari-cache", [
+            Item(name: "WebKitCache", path: "~/Library/Caches/com.apple.Safari/WebKitCache", bytes: 640 * dmb, age: 0, usedBy: "Safari")
+        ])
+        let safe = safeCleaned ? level(.safe, [busySafe]) : level(.safe, [
             result("user-caches", [
-                ("com.spotify.client", "~/Library/Caches/com.spotify.client", 2 * gb + 140 * mb, true, 1),
-                ("Google", "~/Library/Caches/Google", 1 * gb + 410 * mb, true, 2),
-                ("com.apple.Safari", "~/Library/Caches/com.apple.Safari", 820 * mb, true, 0.5),
-                ("com.microsoft.VSCode.ShipIt", "~/Library/Caches/com.microsoft.VSCode.ShipIt", 640 * mb, true, 45),
-                ("org.swift.swiftpm", "~/Library/Caches/org.swift.swiftpm", 512 * mb, true, 6),
-                ("com.figma.Desktop", "~/Library/Caches/com.figma.Desktop", 388 * mb, true, 12)
+                cache("com.apple.Music", 3_940, age: 1),
+                cache("com.apple.podcasts", 1_870, age: 41),
+                cache("com.apple.Maps", 720, age: 12),
+                cache("com.apple.dt.Xcode", 610, age: 3),
+                cache("com.apple.AppStore", 268, age: 64),
             ]),
-            result("empty-trash", [("Trash", "~/.Trash", 3 * gb + 250 * mb, true, 4)]),
-            result("chrome-cache", [("Default", "~/Library/Caches/Google/Chrome/Default", 1 * gb + 120 * mb, true, 0.2)]),
-            result("slack-cache", [("Cache", "~/Library/Application Support/Slack/Cache", 780 * mb, true, 0.1)]),
-            result("user-logs", [("DiagnosticReports", "~/Library/Logs/DiagnosticReports", 312 * mb, true, 3)]),
-            result("discord-cache", [("Cache", "~/Library/Application Support/discord/Cache", 394 * mb, true, 1)])
+            result("chrome-cache", [
+                Item(name: "Default", path: "~/Library/Caches/Google/Chrome/Default", bytes: 2_460 * dmb, age: 1),
+                Item(name: "Profile 1", path: "~/Library/Caches/Google/Chrome/Profile 1", bytes: 510 * dmb, age: 9),
+            ]),
+            result("desktop-app-caches", [
+                Item(name: "Slack: CacheStorage", path: "~/Library/Application Support/Slack/Service Worker/CacheStorage", bytes: 1_120 * dmb, age: 2),
+                Item(name: "Code: CachedData", path: "~/Library/Application Support/Code/CachedData", bytes: 480 * dmb, age: 5),
+            ]),
+            busySafe,
+            result("user-logs", [Item(name: "DiagnosticMessages", path: "~/Library/Logs/DiagnosticMessages", bytes: 96 * dmb, age: 3)]),
         ])
         let developer = level(.developer, [
             result("xcode-derived-data", [
-                ("Dusty-bqzvhxkcgmqoaf", "~/Library/Developer/Xcode/DerivedData/Dusty-bqzvhxkcgmqoaf", 4 * gb + 820 * mb, true, 0.3),
-                ("Atlas-gyrfdtkeowmzqb", "~/Library/Developer/Xcode/DerivedData/Atlas-gyrfdtkeowmzqb", 2 * gb + 310 * mb, true, 38),
-                ("Playground-cdxhwnbq", "~/Library/Developer/Xcode/DerivedData/Playground-cdxhwnbq", 1 * gb + 90 * mb, true, 96)
+                Item(name: "Dusty-bqzvhxkcgmqoaf", path: "~/Library/Developer/Xcode/DerivedData/Dusty-bqzvhxkcgmqoaf", bytes: 6_820 * dmb, age: 0.3),
+                Item(name: "Atlas-gyrfdtkeowmzqb", path: "~/Library/Developer/Xcode/DerivedData/Atlas-gyrfdtkeowmzqb", bytes: 4_310 * dmb, age: 78),
             ]),
-            result("xcode-device-support", [
-                ("iPhone15,2 17.5 (21F79)", "~/Library/Developer/Xcode/iOS DeviceSupport/iPhone15,2 17.5 (21F79)", 3 * gb + 410 * mb, true, 140),
-                ("iPhone16,1 18.1 (22B83)", "~/Library/Developer/Xcode/iOS DeviceSupport/iPhone16,1 18.1 (22B83)", 3 * gb + 900 * mb, false, 20)
+            result("npm-cache", [Item(name: "_cacache", path: "~/.npm/_cacache", bytes: 7_380 * dmb, age: 2)]),
+            result("uv-cache", [
+                Item(name: "archive-v0", path: "~/.cache/uv/archive-v0", bytes: 5_200 * dmb, age: 1, onDisk: 18_900 * dmb,
+                     kept: ["~/.cache/uv/archive-v0/a", "~/.cache/uv/archive-v0/b"]),
             ]),
-            result("npm-cache", [("_cacache", "~/.npm/_cacache", 2 * gb + 380 * mb, true, 2)]),
-            result("homebrew-cache", [("Homebrew", "~/Library/Caches/Homebrew", 1 * gb + 940 * mb, true, 8)]),
-            result("cargo-cache", [("registry", "~/.cargo/registry", 1 * gb + 210 * mb, true, 15)]),
-            result("gradle-cache", [("caches", "~/.gradle/caches", 1 * gb + 900 * mb, true, 142)]),
-            result("pip-cache", [("pip", "~/Library/Caches/pip", 540 * mb, true, 22)]),
-            result("unity-cache", [("Unity", "~/Library/Unity/cache", 4 * gb + 200 * mb, false, 300)]),
-            result("docker-prune", [("All unused images, build cache & stopped containers", "docker:system prune", 6 * gb + 200 * mb, false, 0)])
+            result("gradle-cache", [Item(name: "modules-2", path: "~/.gradle/caches/modules-2", bytes: 4_900 * dmb, age: 142)]),
+            result("test-browsers", [
+                Item(name: "chromium-1180", path: "~/Library/Caches/ms-playwright/chromium-1180", bytes: 1_840 * dmb, age: 96),
+                Item(name: "webkit-2170", path: "~/Library/Caches/ms-playwright/webkit-2170", bytes: 960 * dmb, age: 96),
+            ]),
+            result("homebrew-cache", [Item(name: "downloads", path: "~/Library/Caches/Homebrew/downloads", bytes: 2_230 * dmb, age: 8)]),
+            result("unity-cache", [Item(name: "packages", path: "~/Library/Unity/cache/packages", bytes: 4_200 * dmb, age: 300)]),
+            result("pnpm-cache", [
+                Item(name: "v10", path: "~/Library/pnpm/store/v10", bytes: 310 * dmb, age: 1, onDisk: 8_640 * dmb),
+            ]),
+            result("docker-prune", [Item(name: "Unused images, build cache and stopped containers", path: "docker:system prune", bytes: 6_200 * dmb, age: 0)]),
+            result("deno-cache", [Item(name: "npm", path: "~/Library/Caches/deno/npm", bytes: 21 * dmb, age: 30)]),
+            result("composer-cache", [Item(name: "files", path: "~/.composer/cache/files", bytes: 34 * dmb, age: 80)]),
         ])
         let deep = level(.deep, [
+            result("empty-trash", [
+                Item(name: "Old videos", path: "~/.Trash/Old videos", bytes: 1_640 * dmb, age: 52),
+                Item(name: "slides.key", path: "~/.Trash/slides.key", bytes: 210 * dmb, age: 4),
+            ]),
+            result("old-simulators", [
+                Item(name: "iPhone 16 Pro, iOS 26.1", path: "~/Library/Developer/CoreSimulator/Devices/A", bytes: 9_400 * dmb, age: 61),
+                Item(name: "iPad Air, iOS 18.5", path: "~/Library/Developer/CoreSimulator/Devices/B", bytes: 5_150 * dmb, age: 190),
+            ]),
+            result("ollama-models", [Item(name: "Ollama Models", path: "~/.ollama/models", bytes: 14_700 * dmb, age: 33)]),
             result("downloads-installers", [
-                ("Xcode_16.1.xip", "~/Downloads/Xcode_16.1.xip", 3 * gb + 90 * mb, false, 70),
-                ("Docker.dmg", "~/Downloads/Docker.dmg", 610 * mb, false, 120)
+                Item(name: "Xcode_26.1.xip", path: "~/Downloads/Xcode_26.1.xip", bytes: 3_090 * dmb, age: 70),
+                Item(name: "Docker.dmg", path: "~/Downloads/Docker.dmg", bytes: 610 * dmb, age: 120),
             ]),
             result("stale-project-artifacts", [
-                ("landing-page/node_modules", "~/Code/landing-page/node_modules", 1 * gb + 310 * mb, false, 210)
+                Item(name: "landing-page/node_modules", path: "~/Code/landing-page/node_modules", bytes: 1_310 * dmb, age: 210),
+                Item(name: "old-api/.venv", path: "~/Code/old-api/.venv", bytes: 870 * dmb, age: 330),
             ]),
             result("xcode-archives", [
-                ("Dusty 1.6.0", "~/Library/Developer/Xcode/Archives/2026-05-02/Dusty 1.6.0.xcarchive", 380 * mb, false, 144)
-            ])
+                Item(name: "Dusty 2.1.0.xcarchive", path: "~/Library/Developer/Xcode/Archives/2026-09-26/Dusty 2.1.0.xcarchive", bytes: 380 * dmb, age: 90),
+            ]),
         ])
         return FullScanResult(
             levelResults: [.safe: safe, .developer: developer, .deep: deep],

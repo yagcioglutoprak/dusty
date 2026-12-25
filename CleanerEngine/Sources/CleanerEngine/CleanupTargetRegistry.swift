@@ -79,18 +79,6 @@ public enum CleanupTargetRegistry {
             deletesContentsNotDirectory: true
         ),
         CleanupTarget(
-            id: "empty-trash",
-            displayName: "Trash",
-            level: .safe,
-            pathTemplates: ["~/.Trash"],
-            category: "Trash",
-            deletesContentsNotDirectory: true,
-            comeback: .never,
-            // The destination is the Trash, so moving an item there would do nothing.
-            bypassesTrash: true,
-            attendedOnly: true
-        ),
-        CleanupTarget(
             id: "safari-cache",
             displayName: "Safari Cache",
             level: .safe,
@@ -573,6 +561,19 @@ public enum CleanupTargetRegistry {
     // MARK: - Level 3: Deep
 
     public static let level3: [CleanupTarget] = [
+        CleanupTarget(
+            id: "empty-trash",
+            displayName: "Trash",
+            level: .deep,
+            pathTemplates: ["~/.Trash"],
+            category: "Trash",
+            deletesContentsNotDirectory: true,
+            comeback: .never,
+            // The destination is the Trash, so moving an item there would do nothing.
+            bypassesTrash: true,
+            requiresIndividualSelection: true,
+            attendedOnly: true
+        ),
         CleanupTarget(
             id: "downloads-installers",
             displayName: "Old Installers in Downloads",

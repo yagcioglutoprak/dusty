@@ -4,15 +4,12 @@ import CleanerEngine
 
 /// Dusty's design system.
 ///
-/// The identity comes from the app icon: a sky-to-indigo gradient with a
-/// sparkle, set on calm neutral surfaces. Color carries meaning, not
-/// decoration: the brand gradient marks the one primary action on screen, the
-/// three cleanup levels each own a hue (mint, violet, amber) that follows them
-/// from the storage bar to the level screen to the confirm button, and the
-/// semantic colors (success, warn, danger) only ever report state.
+/// Paper, ink, and one color. Ink is what belongs to you. Dust, a warm yellow, is what
+/// can go: the grains on the disk bar, the ticked boxes, and the one button that cleans.
+/// Nothing else is yellow, so the eye always finds the next step. Red appears only where
+/// something cannot be brought back.
 ///
-/// Every token is tuned separately for light and dark, so contrast holds in both
-/// appearances instead of one borrowing the other's values.
+/// Every token is tuned separately for light and dark, so contrast holds in both.
 enum DustyTheme {
 
     // MARK: - Layout
@@ -20,10 +17,10 @@ enum DustyTheme {
     static let panelWidth: CGFloat = 420
     static let panelHeight: CGFloat = 640
     /// Horizontal page margin shared by every screen.
-    static let gutter: CGFloat = 16
-    static let cardRadius: CGFloat = 14
-    static let controlRadius: CGFloat = 10
-    static let sheetRadius: CGFloat = 20
+    static let gutter: CGFloat = 18
+    static let cardRadius: CGFloat = 12
+    static let controlRadius: CGFloat = 9
+    static let sheetRadius: CGFloat = 18
 
     // MARK: - Motion
 
@@ -32,6 +29,8 @@ enum DustyTheme {
     static let revealSpring = Animation.spring(response: 0.38, dampingFraction: 0.86)
     /// Screen pushes and pops inside the panel.
     static let navSpring = Animation.spring(response: 0.42, dampingFraction: 0.9)
+    /// How long the grains take to blow off the disk after a clean.
+    static let dustDuration: TimeInterval = 1.5
 
     // MARK: - Adaptive color
 
@@ -49,63 +48,60 @@ enum DustyTheme {
 
     // MARK: - Brand
 
-    /// The icon's gradient, stop for stop: sky, azure, indigo.
-    static let sky = hex(0x38C5F5)
-    static let azure = hex(0x3B82F6)
-    static let indigo = hex(0x6366F1)
-
-    /// Interactive accent for links, focus rings, and selected states.
-    static let accent = adaptive(light: 0x2563EB, dark: 0x6AA6FF)
-
-    static var brandGradient: LinearGradient {
-        LinearGradient(colors: [sky, azure, indigo], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
+    /// The brand yellow, always as a fill under ink.
+    static let dust = hex(0xF3CF3A)
+    static let dustHover = hex(0xF9DC5E)
+    /// Text and glyphs on `dust`, in both appearances.
+    static let onDust = hex(0x17150F)
+    /// The edge that makes a yellow shape readable on white.
+    static let dustEdge = adaptive(light: 0x9A7B00, dark: 0xF3CF3A, lightAlpha: 0.75, darkAlpha: 0)
+    /// Yellow as text or as a thin line, dark enough on paper.
+    static let accent = adaptive(light: 0x7A5C00, dark: 0xF3CF3A)
+    /// Grains lying on the disk bar.
+    static let grain = adaptive(light: 0xC99A00, dark: 0xF3CF3A)
 
     // MARK: - Surfaces
 
     /// Panel base. Opaque on purpose: a menu bar panel sits over anything, and a
     /// custom surface keeps the palette the same over a white web page or a dark
     /// terminal.
-    static let canvas = adaptive(light: 0xF3F4F7, dark: 0x111215)
+    static let canvas = adaptive(light: 0xF6F4EE, dark: 0x15140F)
     /// Raised card, one step above the canvas.
-    static let card = adaptive(light: 0xFFFFFF, dark: 0x1B1C21)
+    static let card = adaptive(light: 0xFFFFFF, dark: 0x201E18)
     /// Sheets and popovers, one step above cards.
-    static let elevated = adaptive(light: 0xFFFFFF, dark: 0x23242A)
+    static let elevated = adaptive(light: 0xFFFFFF, dark: 0x29271F)
     /// Wells, tracks, and the resting fill of quiet controls.
-    static let inset = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.07)
-    static let insetHover = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.11)
+    static let inset = adaptive(light: 0x2A2410, dark: 0xFFF6DC, lightAlpha: 0.07, darkAlpha: 0.08)
+    static let insetHover = adaptive(light: 0x2A2410, dark: 0xFFF6DC, lightAlpha: 0.12, darkAlpha: 0.13)
     /// Hairline borders and dividers.
-    static let hairline = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.08)
+    static let hairline = adaptive(light: 0x2A2410, dark: 0xFFF6DC, lightAlpha: 0.10, darkAlpha: 0.10)
+
+    // MARK: - Ink
+
+    static let ink = adaptive(light: 0x17150F, dark: 0xF5F1E4)
+    static let inkSoft = adaptive(light: 0x5C574A, dark: 0xB8B2A0)
     /// Tertiary text that still passes contrast on cards.
-    static let faint = adaptive(light: 0x6B7280, dark: 0x8B8F99)
-    /// Soft card shadow: present in light mode, gone in dark where elevation is
-    /// carried by the lighter surface instead.
-    static let shadow = adaptive(light: 0x0F172A, dark: 0x000000, lightAlpha: 0.07, darkAlpha: 0)
+    static let faint = adaptive(light: 0x716B5C, dark: 0x9A9483)
 
     // MARK: - Semantic
 
-    static let success = adaptive(light: 0x0E9F6E, dark: 0x34D399)
-    static let warn = adaptive(light: 0xD97706, dark: 0xFBBF24)
-    static let danger = adaptive(light: 0xDC2626, dark: 0xF87171)
+    static let success = adaptive(light: 0x1F7A45, dark: 0x6CCB8E)
+    static let warn = adaptive(light: 0xA85400, dark: 0xF0A050)
+    /// Only for what cannot be undone, and for errors.
+    static let danger = adaptive(light: 0xB9271E, dark: 0xF2857D)
+    static let dangerSolid = hex(0xB9271E)
 
-    // MARK: - Cleanup levels
-
-    static let safe = adaptive(light: 0x10A37F, dark: 0x3DD6A3)
-    static let developer = adaptive(light: 0x7C4DFF, dark: 0xA78BFA)
-    static let deep = adaptive(light: 0xEA6A0C, dark: 0xFB9A4B)
-
-    /// The segment of the storage bar that is used but not reclaimable.
-    static let usedSpace = adaptive(light: 0x9CA3AF, dark: 0x4B5060)
+    /// The part of the disk bar that is the user's own files.
+    static let usedSpace = adaptive(light: 0x2B281F, dark: 0x8A8370)
 
     // MARK: - Memory
 
-    /// Memory owns a hue of its own, a cyan none of the cleanup levels use, so
-    /// the memory card never reads as a fourth level.
-    static let memory = adaptive(light: 0x0891B2, dark: 0x22D3EE)
-    /// A deeper cut for filled buttons, dark enough under a white label.
-    static let memorySolid = hex(0x0E7490)
-    /// Compressed memory in the memory bar.
-    static let memoryCompressed = adaptive(light: 0x2563EB, dark: 0x60A5FA)
+    /// The slices of the memory bar, from ink to nearly nothing: the darker, the less
+    /// macOS can take back.
+    static let memoryApps = usedSpace
+    static let memorySystem = adaptive(light: 0x736D5E, dark: 0x6A6454)
+    static let memoryCompressed = adaptive(light: 0xA8A292, dark: 0x504B3D)
+    static let memoryCached = adaptive(light: 0xD5D0C2, dark: 0x39362B)
 
     // MARK: - Disk health
 
@@ -117,22 +113,6 @@ enum DustyTheme {
             case ..<0.15: self = .low
             case ..<0.25: self = .gettingFull
             default: self = .healthy
-            }
-        }
-
-        var tint: Color {
-            switch self {
-            case .healthy: return DustyTheme.success
-            case .gettingFull: return DustyTheme.warn
-            case .low: return DustyTheme.danger
-            }
-        }
-
-        var label: String {
-            switch self {
-            case .healthy: return L10n.t("health.healthy", "Healthy")
-            case .gettingFull: return L10n.t("health.gettingFull", "Getting full")
-            case .low: return L10n.t("health.low", "Low on space")
             }
         }
     }
@@ -152,48 +132,28 @@ extension NSColor {
 // MARK: - Level identity
 
 extension CleanupLevel {
-    /// Short name for navigation and buttons. The engine's `title` ("Level 1:
-    /// Safe") stays the long form for places that need the number.
-    var name: String {
-        switch self {
-        case .safe: return L10n.t("level.name.safe", "Safe")
-        case .developer: return L10n.t("level.name.developer", "Developer")
-        case .deep: return L10n.t("level.name.deep", "Deep")
-        }
-    }
+    /// The engine's title and subtitle already say it in plain words.
+    var name: String { title }
+    var blurb: String { subtitle }
+}
 
-    /// One line on what the level holds, sized for a list row.
-    var blurb: String {
+extension Comeback {
+    /// What happens after a clean, in a few words.
+    var label: String {
         switch self {
-        case .safe: return L10n.t("level.blurb.safe", "Caches, logs, and Trash. Regenerates on its own.")
-        case .developer: return L10n.t("level.blurb.developer", "Build data, simulators, package caches.")
-        case .deep: return L10n.t("level.blurb.deep", "Installers, archives, snapshots. Pick by hand.")
+        case .byItself: return L10n.t("comeback.byItself", "Comes back by itself")
+        case .download: return L10n.t("comeback.download", "Downloads again when needed")
+        case .rebuild: return L10n.t("comeback.rebuild", "Builds again when needed")
+        case .never: return L10n.t("comeback.never", "Does not come back")
         }
     }
 
     var symbol: String {
         switch self {
-        case .safe: return "leaf.fill"
-        case .developer: return "hammer.fill"
-        case .deep: return "archivebox.fill"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .safe: return DustyTheme.safe
-        case .developer: return DustyTheme.developer
-        case .deep: return DustyTheme.deep
-        }
-    }
-
-    /// A deeper cut of the tint for filled buttons, dark enough under a white
-    /// label in both appearances (the dark-mode tints are too light for that).
-    var solid: Color {
-        switch self {
-        case .safe: return DustyTheme.hex(0x0B8A6A)
-        case .developer: return DustyTheme.hex(0x6B3EF0)
-        case .deep: return DustyTheme.hex(0xC9530A)
+        case .byItself: return "arrow.triangle.2.circlepath"
+        case .download: return "arrow.down.circle"
+        case .rebuild: return "hammer"
+        case .never: return "exclamationmark.circle"
         }
     }
 }
@@ -201,130 +161,104 @@ extension CleanupLevel {
 // MARK: - Surfaces
 
 extension View {
-    /// Standard Dusty card: filled, hairline-bordered, softly lifted in light mode.
+    /// Standard surface for a list: filled, with a hairline edge and no shadow.
     func dustyCard(radius: CGFloat = DustyTheme.cardRadius, fill: Color = DustyTheme.card) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(fill)
-                .shadow(color: DustyTheme.shadow, radius: 10, y: 3)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(DustyTheme.hairline, lineWidth: 1)
-        )
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill))
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(DustyTheme.hairline, lineWidth: 1)
+            )
     }
 
-    /// A tinted callout surface (warnings, errors, receipts).
-    func dustyCallout(tint: Color, radius: CGFloat = 12) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(tint.opacity(0.11))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(tint.opacity(0.24), lineWidth: 1)
-        )
+    /// A tinted callout surface (warnings, errors).
+    func dustyCallout(tint: Color, radius: CGFloat = DustyTheme.cardRadius) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tint.opacity(0.10)))
     }
 }
 
 // MARK: - Buttons
 
-/// The one gradient action on screen: brand gradient, white label, a lift on
-/// hover, and a soft press. `tint` swaps the gradient for a level color when
-/// the action belongs to one level.
+/// The one yellow button on screen: the next step. `destructive` turns it red for
+/// something that cannot be undone.
 struct DustyPrimaryButtonStyle: ButtonStyle {
-    var tint: Color? = nil
     var compact = false
+    var destructive = false
 
     func makeBody(configuration: Configuration) -> some View {
-        StyledBody(configuration: configuration, tint: tint, compact: compact)
+        StyledBody(configuration: configuration, compact: compact, destructive: destructive)
     }
 
     private struct StyledBody: View {
         let configuration: Configuration
-        let tint: Color?
         let compact: Bool
+        let destructive: Bool
         @State private var hovering = false
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        private var fill: AnyShapeStyle {
-            if let tint { return AnyShapeStyle(tint) }
-            return AnyShapeStyle(DustyTheme.brandGradient)
+        private var fill: Color {
+            guard isEnabled else { return DustyTheme.inset }
+            if destructive { return DustyTheme.dangerSolid }
+            return hovering ? DustyTheme.dustHover : DustyTheme.dust
+        }
+
+        private var label: Color {
+            guard isEnabled else { return DustyTheme.faint }
+            return destructive ? .white : DustyTheme.onDust
         }
 
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous)
             configuration.label
-                .font(compact ? .subheadline.weight(.semibold) : .body.weight(.semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: compact ? 12.5 : 14, weight: .semibold))
+                .foregroundStyle(label)
                 .lineLimit(1)
                 .frame(maxWidth: compact ? nil : .infinity)
                 .padding(.horizontal, compact ? 14 : 16)
-                .frame(height: compact ? 30 : 38)
-                .background(
-                    RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous)
-                        .fill(fill)
-                        .brightness(hovering && isEnabled ? 0.05 : 0)
-                        .shadow(color: (tint ?? DustyTheme.azure).opacity(isEnabled ? (hovering ? 0.38 : 0.24) : 0),
-                                radius: hovering ? 9 : 6, y: 3)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-                )
-                .saturation(isEnabled ? 1 : 0.2)
-                .opacity(isEnabled ? 1 : 0.5)
+                .frame(height: compact ? 30 : 42)
+                .background(shape.fill(fill).brightness(destructive && hovering ? 0.05 : 0))
+                .overlay(shape.strokeBorder(isEnabled && !destructive ? DustyTheme.dustEdge : .clear, lineWidth: 1))
                 .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
                 .animation(DustyTheme.pressSpring, value: configuration.isPressed)
-                .animation(.easeOut(duration: 0.15), value: hovering)
+                .animation(.easeOut(duration: 0.12), value: hovering)
                 .onHover { hovering = $0 }
-                .contentShape(RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous))
+                .contentShape(shape)
         }
     }
 }
 
-/// Quiet button: an inset fill that wakes on hover. For secondary actions next
-/// to a primary one (Cancel, Rescan, Review).
+/// Quiet button: an inset fill that wakes on hover. For everything next to the primary
+/// action (Cancel, Undo, Quit).
 struct DustySecondaryButtonStyle: ButtonStyle {
     var fullWidth = false
-    var tint: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        StyledBody(configuration: configuration, fullWidth: fullWidth, tint: tint)
+        StyledBody(configuration: configuration, fullWidth: fullWidth)
     }
 
     private struct StyledBody: View {
         let configuration: Configuration
         let fullWidth: Bool
-        let tint: Color?
         @State private var hovering = false
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        private var background: Color {
-            let lit = hovering && isEnabled
-            if let tint { return tint.opacity(lit ? 0.2 : 0.13) }
-            return lit ? DustyTheme.insetHover : DustyTheme.inset
-        }
-
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous)
             configuration.label
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint ?? Color.primary)
+                .font(.system(size: fullWidth ? 14 : 12.5, weight: .semibold))
+                .foregroundStyle(DustyTheme.ink)
                 .lineLimit(1)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
-                .padding(.horizontal, 14)
-                .frame(height: fullWidth ? 38 : 30)
-                .background(
-                    RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous)
-                        .fill(background)
-                )
+                .padding(.horizontal, fullWidth ? 14 : 12)
+                .frame(height: fullWidth ? 42 : 28)
+                .background(shape.fill(hovering && isEnabled ? DustyTheme.insetHover : DustyTheme.inset))
                 .opacity(isEnabled ? 1 : 0.45)
                 .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
                 .animation(DustyTheme.pressSpring, value: configuration.isPressed)
-                .animation(.easeOut(duration: 0.15), value: hovering)
+                .animation(.easeOut(duration: 0.12), value: hovering)
                 .onHover { hovering = $0 }
-                .contentShape(RoundedRectangle(cornerRadius: DustyTheme.controlRadius, style: .continuous))
+                .contentShape(shape)
         }
     }
 }
@@ -346,7 +280,7 @@ struct DustyIconButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .foregroundStyle(hovering && isEnabled ? Color.primary : Color.secondary)
+                .foregroundStyle(hovering && isEnabled ? DustyTheme.ink : DustyTheme.inkSoft)
                 .frame(width: size, height: size)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -386,9 +320,9 @@ struct DustyRowButtonStyle: ButtonStyle {
     }
 }
 
-/// Text-only link button in the accent color.
+/// Text that acts: ink with a line under it, stronger on hover.
 struct DustyLinkButtonStyle: ButtonStyle {
-    var tint: Color = DustyTheme.accent
+    var tint: Color = DustyTheme.ink
 
     func makeBody(configuration: Configuration) -> some View {
         StyledBody(configuration: configuration, tint: tint)
@@ -403,8 +337,8 @@ struct DustyLinkButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(tint)
+                .underline(true, color: tint.opacity(hovering && isEnabled ? 0.9 : 0.35))
                 .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
-                .underline(hovering && isEnabled, color: tint.opacity(0.5))
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
         }

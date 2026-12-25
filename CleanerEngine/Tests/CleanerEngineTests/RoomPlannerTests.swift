@@ -65,7 +65,7 @@ final class RoomPlannerTests: XCTestCase {
     }
 
     func testOldTrashCounts() {
-        XCTAssertEqual(plan(5, [item("empty-trash", "march", gigabytes: 6, daysOld: 60)]).picked, ["march"])
+        XCTAssertEqual(plan(5, [item("empty-trash", "march", gigabytes: 6, daysOld: 60, selected: false)]).picked, ["march"])
     }
 
     func testBusyItemsAreNeitherPickedNorSuggested() {

@@ -28,10 +28,6 @@ struct TargetCollector: @unchecked Sendable {
     let options: CleanerOptions
     let now: Date
 
-    /// Trash younger than this is listed but not ticked, the same 30 days after which
-    /// macOS itself offers to empty it.
-    static let trashAgeDays = 30
-
     func collect(_ target: CleanupTarget) -> Collection {
         var collection = Collection(target: target)
         guard !Task.isCancelled else { return collection }
@@ -126,13 +122,12 @@ struct TargetCollector: @unchecked Sendable {
             keptPaths: kept
         )
         switch target.id {
-        case "empty-trash":
-            let arrival = InstallerFiles.arrival(of: path)
-            let cutoff = now.addingTimeInterval(-Double(Self.trashAgeDays) * 86400)
-            candidate.isSelected = arrival.map { $0 < cutoff } ?? false
-            candidate.lastUsed = arrival
-        case "downloads-installers":
+        case "empty-trash", "downloads-installers":
+            // When it came to this folder, not when the file was last edited.
             candidate.lastUsed = InstallerFiles.arrival(of: path)
+        case "ollama-models":
+            // One folder for the whole store; "models" alone says nothing.
+            candidate.displayName = target.localizedName
         case "desktop-app-caches":
             let app = ChromiumAppCaches.appFolder(of: path, in: validator.expandPath("~/Library/Application Support"))
             candidate.displayName = (app as NSString).lastPathComponent + ": " + candidate.displayName

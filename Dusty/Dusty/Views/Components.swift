@@ -1,63 +1,101 @@
 import SwiftUI
+import AppKit
 import CleanerEngine
 
 // Small building blocks shared by every screen. Everything here is drawn in
 // SwiftUI (no AppKit-backed controls) so it looks identical in light and dark,
 // at any scale, and in the rendered snapshots.
 
-/// The app icon in miniature: the brand gradient with a large and a small sparkle.
+/// The app icon in miniature: a disk whose right half turns to dust.
 struct BrandMark: View {
     var size: CGFloat = 24
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(DustyTheme.brandGradient)
-            Image(systemName: "sparkle")
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .offset(x: -size * 0.05, y: size * 0.06)
-            Image(systemName: "sparkle")
-                .font(.system(size: size * 0.2, weight: .bold))
-                .offset(x: size * 0.23, y: -size * 0.21)
-        }
-        .foregroundStyle(.white)
-        .frame(width: size, height: size)
-        .shadow(color: DustyTheme.azure.opacity(0.32), radius: size * 0.2, y: size * 0.06)
-        .accessibilityHidden(true)
+        RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+            .fill(DustyTheme.dust)
+            .overlay(DiskAndDust(rows: size < 40 ? 5 : 9).fill(DustyTheme.onDust))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
-/// An SF Symbol on a rounded tile, System Settings style. `solid` fills the
-/// tile with the tint and draws the glyph white; `soft` washes the tile and
-/// draws the glyph in the tint.
-struct IconTile: View {
-    enum Style { case solid, soft }
+/// The mark itself: half a disk, then rows of grains that shrink as they drift off.
+/// Few rows at small sizes, so the grains stay grains.
+struct DiskAndDust: Shape {
+    var rows = 9
 
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height)
+        let radius = unit * 0.285
+        /// How far the dust reaches to the right of the center.
+        let reach = radius * 1.42
+        let center = CGPoint(x: rect.minX + (unit - radius - reach) / 2 + radius, y: rect.midY)
+        var path = Path()
+        // The same direction as the grains, or the overlap would cancel out.
+        path.addArc(center: center, radius: radius, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+        path.closeSubpath()
+
+        let pitch = radius * 2 / CGFloat(rows)
+        let columnPitch = pitch * 0.94
+        for column in 0..<Int(reach / columnPitch) + 1 {
+            let x = (CGFloat(column) + 0.28) * columnPitch
+            let along = min(1, x / reach)
+            let grain = pitch * (0.62 - 0.48 * along)
+            let isShifted = column % 2 == 1
+            for row in 0...rows {
+                let y = ((CGFloat(row) + (isShifted ? 0 : 0.5)) * pitch - radius) * 0.96
+                // The cloud narrows as it leaves, like the disk it came from.
+                guard abs(y) + grain * 0.95 <= radius * max(0, 1 - along * along).squareRoot() else { continue }
+                path.addEllipse(in: CGRect(x: center.x + x - grain, y: center.y + y - grain, width: grain * 2, height: grain * 2))
+            }
+        }
+        return path
+    }
+}
+
+/// An SF Symbol on a quiet tile. `strong` is for the one thing a screen is about.
+struct IconTile: View {
     let symbol: String
-    let tint: Color
-    var size: CGFloat = 30
-    var style: Style = .solid
+    var size: CGFloat = 26
+    var strong = false
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                .fill(style == .solid ? tint : tint.opacity(0.14))
-            if style == .solid {
-                RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                    .fill(LinearGradient(colors: [.white.opacity(0.22), .clear],
-                                         startPoint: .top, endPoint: .bottom))
-            }
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.46, weight: .semibold))
-                .foregroundStyle(style == .solid ? Color.white : tint)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+            .fill(strong ? DustyTheme.dust : DustyTheme.inset)
+            .overlay(
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.46, weight: .semibold))
+                    .foregroundStyle(strong ? DustyTheme.onDust : DustyTheme.inkSoft)
+            )
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
-/// Small uppercase label above a group of cards, with an optional figure on
-/// the right.
+/// An app's own icon where there is one, a quiet symbol otherwise.
+struct ItemIcon: View {
+    let image: NSImage?
+    let symbol: String
+    var size: CGFloat = 20
+
+    var body: some View {
+        if let image {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.62, weight: .medium))
+                .foregroundStyle(DustyTheme.faint)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Title above a list, with an optional figure on the right.
 struct SectionHeader: View {
     let title: String
     var detail: String? = nil
@@ -65,23 +103,20 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(DustyTheme.faint)
-                .textCase(.uppercase)
-                .tracking(0.6)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(DustyTheme.ink)
             Spacer()
             if let detail {
                 Text(detail)
-                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .font(.system(size: 12).monospacedDigit())
                     .foregroundStyle(DustyTheme.faint)
             }
         }
-        .padding(.horizontal, 4)
         .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A colored dot and a short label on a tinted capsule.
+/// A colored dot and a short label.
 struct StatusPill: View {
     let text: String
     let tint: Color
@@ -90,18 +125,15 @@ struct StatusPill: View {
         HStack(spacing: 5) {
             Circle().fill(tint).frame(width: 6, height: 6)
             Text(text)
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(tint)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(tint.opacity(0.13)))
     }
 }
 
-/// A horizontal storage bar, macOS Storage settings style: colored segments in
-/// order from the left, the remainder shown as the empty track.
+/// A slim bar of colored segments in order from the left, the remainder shown as the
+/// empty track. The disk has its own, see `DiskBar`.
 struct CapacityBar: View {
     struct Segment: Identifiable {
         let id: String
@@ -145,12 +177,13 @@ struct LegendItem: View {
                 .fill(color)
                 .frame(width: 8, height: 8)
             Text(label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DustyTheme.inkSoft)
             Text(value)
-                .fontWeight(.semibold)
+                .foregroundStyle(DustyTheme.ink)
+                .fontWeight(.medium)
                 .monospacedDigit()
         }
-        .font(.caption)
+        .font(.system(size: 11.5))
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
@@ -159,27 +192,26 @@ struct LegendItem: View {
 /// Determinate progress on a slim capsule.
 struct ProgressCapsule: View {
     let fraction: Double
-    var fill: AnyShapeStyle = AnyShapeStyle(DustyTheme.brandGradient)
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(DustyTheme.inset)
                 Capsule()
-                    .fill(fill)
+                    .fill(DustyTheme.dust)
                     .frame(width: max(6, geo.size.width * CGFloat(min(1, max(0, fraction)))))
             }
         }
-        .frame(height: 6)
+        .frame(height: 4)
         .animation(.easeOut(duration: 0.25), value: fraction)
     }
 }
 
-/// Indeterminate spinner that takes any tint (the system one cannot be drawn
-/// white on a colored button). Driven by the clock rather than a repeating
+/// Indeterminate spinner that takes any tint (the system one cannot be drawn in ink on
+/// a yellow button). Driven by the clock rather than a repeating
 /// animation, so it never drifts when its container moves.
 struct Spinner: View {
-    var tint: Color = .secondary
+    var tint: Color = DustyTheme.inkSoft
     var size: CGFloat = 14
 
     var body: some View {
@@ -200,7 +232,7 @@ struct Spinner: View {
 struct CountdownRing: View {
     let deadline: Date
     let duration: TimeInterval
-    var tint: Color = DustyTheme.accent
+    var tint: Color = DustyTheme.ink
     var size: CGFloat = 14
 
     var body: some View {
@@ -234,18 +266,16 @@ enum CheckState {
 /// A drawn checkbox with a mixed state for groups.
 struct DustyCheckbox: View {
     let state: CheckState
-    var tint: Color = DustyTheme.accent
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 4.5, style: .continuous)
         ZStack {
-            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                .fill(state == .off ? Color.clear : tint)
-            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                .strokeBorder(state == .off ? DustyTheme.faint.opacity(0.75) : Color.clear, lineWidth: 1.25)
+            shape.fill(state == .off ? Color.clear : DustyTheme.dust)
+            shape.strokeBorder(state == .off ? DustyTheme.faint.opacity(0.8) : DustyTheme.dustEdge, lineWidth: 1.25)
             if state != .off {
                 Image(systemName: state == .on ? "checkmark" : "minus")
                     .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(DustyTheme.onDust)
             }
         }
         .frame(width: 16, height: 16)
@@ -275,12 +305,13 @@ struct NavHeader<Trailing: View>: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.headline)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(DustyTheme.ink)
                     .lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5).monospacedDigit())
+                        .foregroundStyle(DustyTheme.inkSoft)
                         .lineLimit(1)
                 }
             }
@@ -303,7 +334,6 @@ extension NavHeader where Trailing == EmptyView {
 
 /// A tinted, full-width message with an optional action and close button.
 struct InlineBanner: View {
-    let symbol: String
     let tint: Color
     let title: String
     var message: String? = nil
@@ -312,27 +342,23 @@ struct InlineBanner: View {
     var onDismiss: (() -> Void)? = nil
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 18)
-                .padding(.top, 1)
+        HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(tint)
                     .fixedSize(horizontal: false, vertical: true)
                 if let message {
                     Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DustyTheme.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 6)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .buttonStyle(DustySecondaryButtonStyle(tint: tint))
+                    .buttonStyle(DustySecondaryButtonStyle())
             }
             if let onDismiss {
                 Button(action: onDismiss) {
@@ -349,33 +375,25 @@ struct InlineBanner: View {
     }
 }
 
-/// A centered icon, headline, and message for screens with nothing to list.
+/// A headline and a message for screens with nothing to list.
 struct EmptyStateView: View {
-    let symbol: String
-    let tint: Color
     let title: String
     let message: String
 
     var body: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                Circle().fill(tint.opacity(0.12)).frame(width: 56, height: 56)
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(tint)
-            }
-            .accessibilityHidden(true)
+        VStack(spacing: 6) {
             Text(title)
-                .font(.headline)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(DustyTheme.ink)
             Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13))
+                .foregroundStyle(DustyTheme.inkSoft)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 36)
         .accessibilityElement(children: .combine)
     }
 }

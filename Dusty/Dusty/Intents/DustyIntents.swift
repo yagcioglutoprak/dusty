@@ -3,19 +3,19 @@ import AppKit
 import CleanerEngine
 
 /// Shortcuts actions. They run the same engine and allowlist as the panel:
-/// the clean intent is exactly the Clean Safe button, the size intent is a
+/// the clean intent takes what the home screen button takes, the size intent is a
 /// read-only scan, and the memory intent only reads. Nothing here can reach
 /// manual-pick or opt-in targets, and nothing here quits an app.
 
 struct CleanSafeIntent: AppIntent {
     static let title = LocalizedStringResource(
         "intent.cleanSafe.title",
-        defaultValue: "Clean Safe Items"
+        defaultValue: "Clean Up"
     )
     static let description = IntentDescription(
         LocalizedStringResource(
             "intent.cleanSafe.description",
-            defaultValue: "Deletes the auto-safe caches and logs Dusty found, exactly like the Clean Safe button. Targets whose app is open are skipped, and every deleted path is recorded in the deletion log."
+            defaultValue: "Deletes the caches and logs your apps make again on their own, like the button on Dusty's home screen, but without undo. What is in use is skipped, the Trash is never touched, and every deleted path is recorded in the deletion log."
         )
     )
 
@@ -32,9 +32,9 @@ struct CleanSafeIntent: AppIntent {
         let freed = DiskSpaceMonitor.formatBytes(outcome.bytesFreed)
         if outcome.itemCount == 0 {
             let message = outcome.skippedApps.isEmpty
-                ? L10n.t("intent.cleanSafe.nothing", "Nothing safe to clean right now.")
+                ? L10n.t("intent.cleanSafe.nothing", "Nothing to clean up right now.")
                 : L10n.f("intent.cleanSafe.nothingSkipped",
-                         "Nothing safe to clean right now. %@ was open, so its cache was skipped.",
+                         "Nothing to clean up right now. %@ was in use, so its files were skipped.",
                          outcome.skippedApps.formatted(.list(type: .and)))
             return .result(value: freed, dialog: IntentDialog(stringLiteral: message))
         }
@@ -51,7 +51,7 @@ struct GetReclaimableSpaceIntent: AppIntent {
     static let description = IntentDescription(
         LocalizedStringResource(
             "intent.reclaimable.description",
-            defaultValue: "Scans all three cleanup levels and returns how much space Dusty could reclaim. Read-only: deletes nothing."
+            defaultValue: "Scans the Mac and returns how much Dusty could free. Read-only: deletes nothing."
         )
     )
 
@@ -62,7 +62,7 @@ struct GetReclaimableSpaceIntent: AppIntent {
         let safe = DiskSpaceMonitor.formatBytes(result.levelResults[.safe]?.totalBytes ?? 0)
         return .result(value: total, dialog: IntentDialog(stringLiteral:
             L10n.f("intent.reclaimable.result",
-                   "%1$@ reclaimable (%2$@ of it safe to clean automatically).",
+                   "%1$@ can go, %2$@ of it is safe to clean without a look.",
                    total, safe)))
     }
 }
@@ -115,7 +115,7 @@ struct DustyShortcuts: AppShortcutsProvider {
                 "Clean my Mac with \(.applicationName)",
                 "Run a safe clean in \(.applicationName)"
             ],
-            shortTitle: LocalizedStringResource("intent.cleanSafe.shortTitle", defaultValue: "Clean Safe"),
+            shortTitle: LocalizedStringResource("intent.cleanSafe.shortTitle", defaultValue: "Clean Up"),
             systemImageName: "sparkles"
         )
         AppShortcut(

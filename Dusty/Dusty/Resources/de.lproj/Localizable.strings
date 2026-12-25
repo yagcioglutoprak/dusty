@@ -11,57 +11,40 @@
 "menubar.toClean" = "%1$@ · %2$@ zu bereinigen";
 
 /* Panel-Kopf und Scan */
-"panel.scan.scanning" = "Wird gescannt …";
 "panel.scan.rescan" = "Erneut scannen";
-"panel.scan.start" = "Datenträger scannen";
+"panel.scan.start" = "Meinen Mac scannen";
 "panel.scan.starting" = "Wird gestartet …";
-"panel.scan.lastScan" = "Letzter Scan: %@";
 
 /* Panel-Fußzeile */
 "panel.footer.madeBy" = "entwickelt von";
 "panel.footer.openSite" = "toprak.sh öffnen";
 
-/* Karte „Alles sauber“ */
-"panel.allClean.title" = "Alles sauber";
-"panel.allClean.body" = "Momentan gibt es nichts freizugeben. Dusty behält alles im Hintergrund im Blick.";
-"panel.allClean.bodyChecked" = "Nichts freizugeben (geprüft %@). Dusty behält alles im Hintergrund im Blick.";
-
 /* Kopfzeile freier Speicherplatz */
 "header.a11y.label" = "Speicherplatz";
 "header.a11y.value" = "%1$@ frei von %2$@, %3$d Prozent belegt";
 
-/* Zusammenfassung freigebbarer Speicher */
-"reclaim.cleanSafe" = "Sicher bereinigen · %@";
-
 /* Einblicke */
-"insights.title" = "Einblicke";
+"insights.title" = "Gut zu wissen";
 "insights.forecast" = "%1$@ bis der Datenträger bei aktueller Rate voll ist (%2$@/Tag).";
 "insights.horizon.lessThanDay" = "Weniger als ein Tag";
 
 /* Bereiche der Bereinigungsstufen */
 "level.clean" = "Bereinigen";
-"level.notScanned" = "Führen Sie einen Scan aus, um zu sehen, was diese Stufe enthält.";
-"level.a11y.cleanLabel" = "%@ Elemente bereinigen";
-
-/* Zielzeilen */
-"target.skippedWhileOpen" = "Übersprungen, solange %@ geöffnet ist";
+"level.notScanned" = "Ein Scan zeigt, was hier liegt.";
 
 /* Bestätigung */
-"confirm.title.dryRun" = "Bereinigung als Vorschau";
-"confirm.skippingApps" = "Cache von %@ wird übersprungen, App ist geöffnet";
+"confirm.title.dryRun" = "Vorschau: %@ aufräumen";
 "confirm.dryRunNote" = "Testlauf: Es wird nichts gelöscht";
-"confirm.undoNote" = "Für einige Sekunden über „Rückgängig“ wiederherstellbar";
-"confirm.trashNote" = "Elemente bleiben im Papierkorb, bis dieser geleert wird";
-"confirm.action.dryRun" = "Testlauf ausführen";
+"confirm.undoNote" = "30 Sekunden lang kannst du alles zurückholen.";
+"confirm.action.dryRun" = "Zeigen, was weg wäre";
 
 /* Ergebnisbanner */
-"result.body.trashed" = "Papierkorb leeren, um diesen Speicherplatz freizugeben.";
-"result.body.undoable" = "„Rückgängig“ ist für einige Sekunden verfügbar.";
+"result.body.undoable" = "Anders überlegt? Hol es zurück.";
 "result.skippedLine" = "%1$@: %2$@";
 
 /* Voller Festplattenzugriff */
-"fda.title" = "Voller Festplattenzugriff empfohlen";
-"fda.body" = "Gewähren Sie den Zugriff in den Systemeinstellungen, um Systemprotokolle und geschützte Caches zu scannen.";
+"fda.title" = "macOS verbirgt einige Ordner vor Dusty";
+"fda.body" = "Gib Dusty Festplattenvollzugriff, um den Papierkorb und einige System-Caches einzuschließen.";
 
 /* Fehler */
 "error.noSelection" = "Wählen Sie mindestens ein Element zum Bereinigen aus.";
@@ -71,16 +54,9 @@
 "error.restorePartial" = "%1$d von %2$d Elementen wiederhergestellt. Einige konnten nicht zurückverschoben werden (der ursprüngliche Ort ist möglicherweise belegt).";
 
 /* Willkommen */
-"welcome.title" = "Willkommen bei Dusty";
-"welcome.subtitle" = "Ein Datenträger-Reiniger, der zeigt, was er tut.";
-"welcome.row1.title" = "Zeigt, was passiert";
-"welcome.row1.text" = "Ein Scan listet jeden Pfad und dessen Größe auf, bevor etwas geschieht. Beim Scannen wird nichts gelöscht.";
-"welcome.row2.title" = "Nur zugelassene Pfade";
-"welcome.row2.text" = "Dusty kann nur aus einer festen Liste von Cache- und Datenmüll-Pfaden löschen. Dokumente, Fotos und Mail sind bewusst unerreichbar.";
-"welcome.row3.title" = "Rückgängig machen – und ein Beleg";
-"welcome.row3.text" = "Bereinigungen laufen über den Papierkorb mit einem Zeitfenster zum Rückgängigmachen, und jede Löschung wird in einem Protokoll festgehalten, das sich öffnen lässt.";
-"welcome.scan" = "Meinen Mac scannen";
-"welcome.scan.hint" = "Sucht nach freigebbarem Speicherplatz. Es wird nichts gelöscht.";
+"welcome.title" = "Deine Festplatte ist voll mit Dingen, die dein Mac neu anlegen kann.";
+"welcome.subtitle" = "Dusty findet sie und zeigt dir jedes einzelne. Du entscheidest, was weg kommt.";
+"welcome.scan.hint" = "Sucht nach freiem Platz. Nichts wird gelöscht.";
 "welcome.skip" = "Ich schaue mich erst um";
 
 /* Einstellungen */
@@ -96,25 +72,22 @@
 "settings.autoScanEnabled" = "Im Hintergrund scannen";
 "settings.autoScanCaption" = "Aktualisiert die Anzeige in der Menüleiste unauffällig im Hintergrund. Löscht dabei niemals von selbst Dateien.";
 
-"settings.autoCleanEnabled" = "Sichere Elemente nach Zeitplan bereinigen";
+"settings.autoCleanEnabled" = "Sicheres nach Zeitplan aufräumen";
 "settings.autoCleanFrequency" = "Häufigkeit";
 "settings.frequency.daily" = "Täglich";
 "settings.frequency.weekly" = "Wöchentlich";
 "settings.frequency.biweekly" = "Alle zwei Wochen";
 "settings.autoCleanLowDisk" = "Auch bereinigen, wenn der Speicherplatz knapp wird";
 "settings.autoCleanThreshold" = "Unter %d GB frei";
-"settings.autoCleanDeveloper" = "Entwickler-Caches einbeziehen";
+"settings.autoCleanDeveloper" = "Entwicklerdateien einschließen";
 "settings.autoCleanDryRunNote" = "Deaktiviert, solange der Testlauf Standard ist: Ohne Aufsicht wird nichts gelöscht.";
-"settings.autoCleanScope.safe" = "Nur Caches der Stufe „Sicher“";
-"settings.autoCleanScope.developer" = "Sichere Caches plus Entwickler-Caches (DerivedData, Paketmanager)";
-"settings.autoCleanCaption" = "%@. Geöffnete Apps werden übersprungen, eine Mitteilung zeigt an, was freigegeben wurde, und jeder Pfad wird protokolliert.";
+"settings.autoCleanCaption" = "Dusty leert nie von selbst den Papierkorb, lässt Benutztes aus und sagt dir danach Bescheid. Das lässt sich nicht rückgängig machen.";
 
 "settings.section.stats" = "Statistik";
 "settings.stats.lifetime" = "Insgesamt freigegeben";
 "settings.stats.cleans" = "Bereinigungen";
 "settings.stats.since" = "Seit";
 "settings.stats.recent" = "Letzte Bereinigungen";
-"settings.stats.level" = "Stufe %d";
 
 "settings.section.updates" = "Updates";
 "settings.updates.auto" = "Automatisch nach Updates suchen";
@@ -123,18 +96,18 @@
 
 "settings.section.cleanupDefaults" = "Standardeinstellungen für Bereinigung";
 "settings.dryRunDefault" = "Standardmäßig Testlauf";
-"settings.moveToTrash" = "Entwickler- & Tiefen-Elemente im Papierkorb behalten";
+"settings.moveToTrash" = "Unersetzliches in den Papierkorb legen";
 
 "settings.section.safety" = "Sicherheit";
-"settings.safety.body" = "Dusty verwendet eine strikte Liste zugelassener Pfade: Gelöscht werden kann nur, was in der CleanupTargetRegistry steht, niemals über einen Symlink. Kein sudo, keine SIP-geschützten Pfade. Der einzige Systemordner, den Dusty anfassen darf, /Library/Logs/DiagnosticReports, ist optional aktivierbar und nach Alter gefiltert.";
+"settings.safety.body" = "Dusty kann nur aus einer festen Liste von Ordnern löschen, nie über einen Link und nie, was eine laufende App geöffnet hat. Es fragt nicht nach deinem Passwort. Die Liste steht offen im Quellcode.";
 "settings.safety.logPath" = "Löschprotokoll: ~/Library/Application Support/Dusty/";
 
 /* Mitteilungen */
-"notification.action.cleanSafe" = "Sicher bereinigen";
+"notification.action.cleanSafe" = "Aufräumen";
 "notification.lowDisk.title" = "Speicherplatz wird knapp";
-"notification.lowDisk.body" = "%@ verfügbar. Speicherplatz mit einer sicheren Bereinigung freigeben.";
+"notification.lowDisk.body" = "Noch %@. Dusty kann aufräumen, was deine Apps von selbst neu anlegen.";
 "notification.autoClean.title" = "Automatische Bereinigung abgeschlossen";
-"notification.autoClean.body" = "Dusty hat %@ an zwischengespeichertem Datenmüll freigegeben. Jeder Pfad steht im Löschprotokoll.";
+"notification.autoClean.body" = "Dusty hat %@ frei gemacht. Jeder Pfad steht im Löschprotokoll.";
 "notification.autoCleanLowDisk.title" = "Speicherplatz wurde knapp";
 "notification.autoCleanLowDisk.body" = "Dusty hat automatisch %@ freigegeben. Jeder Pfad steht im Löschprotokoll.";
 
@@ -142,17 +115,17 @@
 "time.justNow" = "gerade eben";
 
 /* Kurzbefehle-Aktionen */
-"intent.cleanSafe.title" = "Sichere Elemente bereinigen";
-"intent.cleanSafe.shortTitle" = "Sicher bereinigen";
-"intent.cleanSafe.description" = "Löscht die automatisch sicheren Caches und Protokolle, die Dusty gefunden hat – genau wie die Schaltfläche „Sicher bereinigen“. Ziele, deren App geöffnet ist, werden übersprungen, und jeder gelöschte Pfad wird im Löschprotokoll festgehalten.";
+"intent.cleanSafe.title" = "Aufräumen";
+"intent.cleanSafe.shortTitle" = "Aufräumen";
+"intent.cleanSafe.description" = "Löscht Caches und Protokolle, die deine Apps von selbst neu anlegen, wie der Knopf auf Dustys Startseite, aber ohne Rückweg. Benutztes wird ausgelassen, der Papierkorb nie angerührt, und jeder gelöschte Pfad steht im Löschprotokoll.";
 "intent.cleanSafe.busy" = "Dusty bereinigt bereits. Versuchen Sie es gleich noch einmal.";
 "intent.cleanSafe.scanFailed" = "Der Scan ist fehlgeschlagen, es wurde nichts bereinigt.";
-"intent.cleanSafe.nothing" = "Momentan gibt es nichts, das sich sicher bereinigen lässt.";
-"intent.cleanSafe.nothingSkipped" = "Momentan gibt es nichts, das sich sicher bereinigen lässt. %@ war geöffnet, daher wurde dessen Cache übersprungen.";
+"intent.cleanSafe.nothing" = "Gerade gibt es nichts aufzuräumen.";
+"intent.cleanSafe.nothingSkipped" = "Gerade gibt es nichts aufzuräumen. %@ wurde benutzt, die Dateien wurden ausgelassen.";
 "intent.reclaimable.title" = "Freigebbaren Speicherplatz ermitteln";
 "intent.reclaimable.shortTitle" = "Freigebbarer Speicherplatz";
-"intent.reclaimable.description" = "Scannt alle drei Bereinigungsstufen und ermittelt, wie viel Speicherplatz Dusty freigeben könnte. Nur lesend: Es wird nichts gelöscht.";
-"intent.reclaimable.result" = "%1$@ freigebbar (davon %2$@ automatisch sicher zu bereinigen).";
+"intent.reclaimable.description" = "Scannt den Mac und meldet, wie viel Dusty frei machen könnte. Löscht nichts.";
+"intent.reclaimable.result" = "%1$@ kann weg, davon %2$@ ohne Nachsehen.";
 
 /* Navigation und Menüs */
 "nav.back" = "Zurück";
@@ -168,61 +141,38 @@
 
 /* Start */
 "home.dryRunHelp" = "Testlauf ist aktiv: Bereinigungen zeigen nur, was gelöscht würde.";
-"home.levels" = "Bereinigungsstufen";
-"home.level.nothing" = "Nichts zu bereinigen";
+"home.levels" = "Selbst durchsehen";
 "home.level.hint" = "Zeigt jedes auf dieser Stufe gefundene Element";
-"health.healthy" = "Gesund";
 "health.gettingFull" = "Wird knapp";
 "health.low" = "Wenig Speicherplatz";
-"hero.availableOf" = "verfügbar von %@";
-"hero.legend.used" = "Belegt";
-"hero.legend.cleanable" = "Bereinigbar";
-"hero.legend.free" = "Frei";
-"hero.scan.count" = "%1$d von %2$d";
-"hero.notScanned.title" = "Sehen, was sich freigeben lässt";
-"hero.notScanned.body" = "Ein Scan misst Caches und Datenmüll Pfad für Pfad. Dabei wird nie etwas gelöscht.";
-"hero.canBeCleaned" = "können bereinigt werden";
+"hero.notScanned.body" = "Ein Scan listet auf, was weg kann, mit Größe. Er löscht nie etwas.";
 "hero.cleaning" = "Wird bereinigt …";
-"hero.afterClean" = "Danach sind %@ frei";
-"hero.review" = "%@ Elemente prüfen";
 "hero.rescanHelp" = "Erneut scannen (⌘R)";
 
 /* Bereinigungsstufen */
-"level.name.safe" = "Sicher";
-"level.name.developer" = "Entwickler";
-"level.name.deep" = "Intensiv";
-"level.blurb.safe" = "Caches, Protokolle und Papierkorb. Erneuert sich von selbst.";
-"level.blurb.developer" = "Build-Daten, Simulatoren, Paket-Caches.";
-"level.blurb.deep" = "Installationsprogramme, Archive, Snapshots. Manuell auswählen.";
 "level.selectAll" = "Alle auswählen";
 "level.selectNone" = "Auswahl aufheben";
 "level.notScanned.title" = "Noch nicht gescannt";
-"level.empty.title" = "Hier gibt es nichts zu bereinigen";
+"level.empty.title" = "Hier ist nichts";
 "level.filter" = "Nach Name oder Pfad filtern";
 "level.clearFilter" = "Filter zurücksetzen";
 "level.noMatches" = "Keine Treffer für „%@“.";
 "level.bar.selected" = "%@ ausgewählt";
 "level.bar.nothing" = "Nichts ausgewählt";
-"level.bar.skipping" = "%@ wird übersprungen, solange geöffnet";
-"level.bar.pick" = "Elemente markieren, die entfernt werden sollen";
+"level.bar.pick" = "Markiere, was weg soll";
 "level.bar.preview" = "Vorschau";
-"target.nothing" = "Nichts gefunden";
 "target.showMore" = "%d weitere anzeigen";
-"path.untouchedSince" = "zuletzt geändert %@";
+"path.untouchedSince" = "Zuletzt benutzt %@";
 
 /* Bestätigung und Beleg */
 "confirm.titleBytes" = "%@ bereinigen?";
-"confirm.freeSpace" = "Freier Speicherplatz";
-"confirm.logNote" = "Jeder Pfad wird im Löschprotokoll festgehalten";
-"confirm.hideItems" = "Elemente ausblenden";
-"confirm.action.deleteBytes" = "%@ löschen";
 "toast.cleaned" = "%@ bereinigt";
-"toast.trashed" = "%@ in den Papierkorb verschoben";
+"toast.trashed" = "%@ in den Papierkorb gelegt";
 "toast.dryRun" = "Testlauf: %@ würde bereinigt";
 "toast.dryRunBody" = "Es wurde nichts gelöscht.";
-"toast.freeSpace" = "Freier Speicherplatz %1$@ → %2$@";
+"toast.freeSpace" = "Jetzt %@ frei";
 "toast.undoHelp" = "Alles zurückholen (⌘Z)";
-"insights.a11y.hint" = "Öffnet die Stufe, die dieses Element enthält";
+"insights.a11y.hint" = "Öffnet die Liste dazu";
 
 /* Einstellungen, überarbeitet */
 "settings.section.menuBar" = "Menüleiste";
@@ -236,7 +186,7 @@
 "settings.autoScanFrequency" = "Intervall";
 "settings.threshold" = "Schwellenwert";
 "settings.dryRunCaption" = "Bereinigungen zeigen nur, was gelöscht würde, und löschen nichts.";
-"settings.moveToTrashCaption" = "Papierkorb selbst leeren, um den Speicherplatz freizugeben.";
+"settings.moveToTrashCaption" = "Alte Installer und Xcode-Archive. Der Platz wird frei, wenn du den Papierkorb leerst.";
 "settings.logAge.title" = "Systemprotokolle anbieten, die älter sind als";
 "settings.about.tagline" = "Kostenlos und Open Source.";
 "settings.about.source" = "Quellcode ansehen";
@@ -246,10 +196,8 @@
 "memory.title" = "Arbeitsspeicher";
 "memory.reading" = "Arbeitsspeicher wird gelesen …";
 "memory.subtitle" = "%@ RAM · live aktualisiert";
-"memory.card.total" = "%@ RAM";
 "memory.card.inUse" = "%1$@ von %2$@ belegt";
 "memory.card.withSwap" = "%1$@ · %2$@ Swap";
-"memory.card.hint" = "Zeigt die Apps mit dem höchsten Speicherverbrauch";
 "memory.pressure.normal" = "Normal";
 "memory.pressure.warning" = "Erhöht";
 "memory.pressure.critical" = "Hoch";
@@ -257,7 +205,6 @@
 "memory.pressure.warningSentence" = "Auslastung ist erhöht";
 "memory.pressure.criticalSentence" = "Auslastung ist hoch";
 "memory.pressure.help" = "Speicherauslastung: wie stark macOS arbeiten muss, um Speicher freizumachen. Das – nicht der freie Speicher – zeigt, ob der Mac mehr braucht.";
-"memory.hero.label" = "Physischer Speicher";
 "memory.hero.usedOf" = "belegt von %@";
 "memory.a11y.value" = "%1$@ belegt von %2$@, %3$@";
 "memory.legend.apps" = "Apps";
@@ -338,3 +285,52 @@
 "memory.confirm.relaunchSaveNote" = "Bei ungesicherter Arbeit fragt sie vorher nach.";
 "memory.card.idleApps" = "Zuletzt ungenutzt: %@";
 "memory.card.freeHelp" = "Zuletzt ungenutzte Apps beenden. Dusty listet sie auf und fragt vorher nach.";
+
+/* Dusty 3 */
+"comeback.byItself" = "Kommt von selbst wieder";
+"comeback.download" = "Wird bei Bedarf neu geladen";
+"comeback.rebuild" = "Wird bei Bedarf neu gebaut";
+"comeback.never" = "Kommt nicht wieder";
+"confirm.noUndo" = "Das lässt sich nicht rückgängig machen.";
+"confirm.permanent" = "%@: wird sofort gelöscht, ohne Rückweg.";
+"confirm.toTrash" = "%@: kommt in den Papierkorb. Der Platz wird frei, wenn du ihn leerst.";
+"disk.freeOf" = "frei von %@";
+"disk.legend.dust" = "Kann weg";
+"disk.legend.files" = "Deine Dateien";
+"hero.allClean" = "Gerade gibt es nichts aufzuräumen";
+"hero.allClean.body" = "Dusty behält das im Hintergrund im Blick.";
+"hero.allClean.more" = "Das Einfache ist erledigt. Den Rest solltest du dir ansehen.";
+"hero.clean" = "%@ aufräumen";
+"hero.cleanNote" = "Nur, was deine Apps von selbst neu anlegen. 30 Sekunden lang kannst du es rückgängig machen.";
+"level.bar.after" = "Danach %@ frei";
+"path.shared" = "Sieht nach %@ aus, teilt das meiste aber mit Dateien, die bleiben";
+"room.a11y.goal" = "Platz für %@ schaffen";
+"room.goes" = "Das kann weg";
+"room.hint" = "Dusty wählt, was du am wenigsten vermisst, und zeigt es dir vorher.";
+"room.less" = "5 GB weniger";
+"room.more" = "5 GB mehr";
+"room.missing" = "%@ fehlen noch";
+"room.need" = "Freimachen";
+"room.noMore" = "Dusty hat nichts Großes mehr gefunden. Der Rest sind deine eigenen Dateien.";
+"room.question" = "Brauchst du eine bestimmte Menge?";
+"room.reached" = "Das reicht";
+"room.title" = "Platz schaffen";
+"room.trash" = "Papierkorb, älter als 30 Tage";
+"room.yourCall" = "Die sind groß, aber nur du weißt, ob du sie noch brauchst.";
+"scan.found" = "Bisher %@ gefunden";
+"scan.looking" = "Suche nach Dingen, die weg können";
+"scan.stop" = "Stopp";
+"target.a11y.hide" = "Blendet die Objekte aus";
+"target.a11y.show" = "Zeigt alle Objekte";
+"target.inUse" = "Wird von %@ verwendet";
+"target.quit" = "%@ beenden";
+"target.quitToClean" = "%1$@ verwendet %2$@ davon.";
+"toast.inTrash" = "%@ davon liegen im Papierkorb, bis du ihn leerst.";
+"welcome.fact1" = "An Dokumente, Fotos und Mails kommt es nicht heran.";
+"welcome.fact2" = "Dateien, die eine App gerade benutzt, lässt es in Ruhe.";
+"welcome.fact3" = "Nach dem Aufräumen kannst du 30 Sekunden lang alles zurückholen.";
+"panel.footer.lifetime" = "Bisher %@ aufgeräumt";
+
+/* Dusty 3 */
+"target.partlyInUse" = "Weitere %1$@ von %2$@ verwendet";
+"hero.quitForMore" = "Beende %1$@, um %2$@ mehr aufzuräumen.";

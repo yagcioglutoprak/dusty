@@ -5,6 +5,7 @@ import CleanerEngine
 struct CleanRecord: Codable, Identifiable, Equatable {
     let id: UUID
     let date: Date
+    /// The cleanup level, or 0 for a plan that made room across levels.
     let level: Int
     let bytes: Int64
     let items: Int
@@ -46,12 +47,19 @@ final class CleanStatsStore: ObservableObject {
         }
     }
 
-    func record(level: CleanupLevel, bytes: Int64, items: Int) {
+    func record(source: CleanRequest.Source, bytes: Int64, items: Int) {
+        switch source {
+        case .level(let level): record(level: level.rawValue, bytes: bytes, items: items)
+        case .plan: record(level: 0, bytes: bytes, items: items)
+        }
+    }
+
+    func record(level: Int, bytes: Int64, items: Int) {
         guard bytes > 0 else { return }
         lifetimeBytes += bytes
         cleanCount += 1
         if firstCleanAt == nil { firstCleanAt = Date() }
-        recent.insert(CleanRecord(level: level.rawValue, bytes: bytes, items: items), at: 0)
+        recent.insert(CleanRecord(level: level, bytes: bytes, items: items), at: 0)
         recent = Array(recent.prefix(Self.maxRecent))
         persist()
     }

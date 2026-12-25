@@ -11,57 +11,40 @@
 "menubar.toClean" = "%1$@ · %2$@ à nettoyer";
 
 /* Panel header and scan */
-"panel.scan.scanning" = "Analyse…";
 "panel.scan.rescan" = "Relancer";
-"panel.scan.start" = "Analyser le disque";
+"panel.scan.start" = "Analyser mon Mac";
 "panel.scan.starting" = "Démarrage…";
-"panel.scan.lastScan" = "Dernière analyse : %@";
 
 /* Panel footer */
 "panel.footer.madeBy" = "créé par";
 "panel.footer.openSite" = "Ouvrir toprak.sh";
 
-/* All-clean card */
-"panel.allClean.title" = "Rien à nettoyer";
-"panel.allClean.body" = "Rien à récupérer pour l'instant. Dusty continue de surveiller en arrière-plan.";
-"panel.allClean.bodyChecked" = "Rien à récupérer (vérifié %@). Dusty continue de surveiller en arrière-plan.";
-
 /* Free space header */
 "header.a11y.label" = "Espace disque";
 "header.a11y.value" = "%1$@ libres sur %2$@, %3$d pour cent utilisés";
 
-/* Reclaimable summary */
-"reclaim.cleanSafe" = "Nettoyage sûr · %@";
-
 /* Insights */
-"insights.title" = "Observations";
+"insights.title" = "Bon à savoir";
 "insights.forecast" = "%1$@ avant saturation du disque au rythme actuel (%2$@/jour).";
 "insights.horizon.lessThanDay" = "Moins d'un jour";
 
 /* Cleanup level sections */
 "level.clean" = "Nettoyer";
-"level.notScanned" = "Lancez une analyse pour voir ce que contient ce niveau.";
-"level.a11y.cleanLabel" = "Nettoyer les éléments %@";
-
-/* Target rows */
-"target.skippedWhileOpen" = "Ignoré tant que %@ est ouvert";
+"level.notScanned" = "Une analyse montre ce qu'il y a ici.";
 
 /* Confirmation */
-"confirm.title.dryRun" = "Aperçu du nettoyage";
-"confirm.skippingApps" = "Cache de %@ ignoré, l'app est ouverte";
+"confirm.title.dryRun" = "Aperçu : nettoyer %@";
 "confirm.dryRunNote" = "Simulation : rien ne sera supprimé";
-"confirm.undoNote" = "Récupérable pendant quelques secondes";
-"confirm.trashNote" = "Les éléments restent dans la corbeille jusqu'à ce que vous la vidiez";
-"confirm.action.dryRun" = "Lancer la simulation";
+"confirm.undoNote" = "Vous pouvez tout remettre pendant 30 secondes.";
+"confirm.action.dryRun" = "Voir ce qui partirait";
 
 /* Result banner */
-"result.body.trashed" = "Videz la corbeille pour récupérer cet espace.";
-"result.body.undoable" = "La restauration reste possible quelques secondes.";
+"result.body.undoable" = "Changé d'avis ? Remettez tout en place.";
 "result.skippedLine" = "%1$@ : %2$@";
 
 /* Full Disk Access */
-"fda.title" = "Accès complet au disque recommandé";
-"fda.body" = "Accordez l'accès dans Réglages Système pour analyser les journaux système et les caches protégés.";
+"fda.title" = "macOS cache certains dossiers à Dusty";
+"fda.body" = "Donnez à Dusty l'accès complet au disque pour inclure la corbeille et quelques caches système.";
 
 /* Errors */
 "error.noSelection" = "Sélectionnez au moins un élément à nettoyer.";
@@ -71,16 +54,9 @@
 "error.restorePartial" = "%1$d éléments restaurés sur %2$d. Certains n'ont pas pu être remis en place (l'emplacement d'origine est peut-être occupé).";
 
 /* Welcome */
-"welcome.title" = "Bienvenue dans Dusty";
-"welcome.subtitle" = "Un nettoyeur de disque qui montre ce qu'il fait.";
-"welcome.row1.title" = "Il montre ce qu'il fait";
-"welcome.row1.text" = "Une analyse liste chaque chemin et sa taille avant toute action. Analyser ne supprime jamais rien.";
-"welcome.row2.title" = "Liste blanche uniquement";
-"welcome.row2.text" = "Dusty ne peut supprimer que depuis un registre fixe de caches et de fichiers inutiles. Documents, Photos et Mail sont hors de portée par conception.";
-"welcome.row3.title" = "Restauration, et un reçu";
-"welcome.row3.text" = "Les nettoyages passent par la corbeille avec une fenêtre de restauration, et chaque suppression est écrite dans un journal consultable.";
-"welcome.scan" = "Analyser mon Mac";
-"welcome.scan.hint" = "Recherche l'espace récupérable. Rien n'est supprimé.";
+"welcome.title" = "Votre disque est plein de choses que votre Mac peut recréer.";
+"welcome.subtitle" = "Dusty les trouve et vous montre chacun. Vous décidez de ce qui part.";
+"welcome.scan.hint" = "Cherche de la place à libérer. Rien n'est supprimé.";
 "welcome.skip" = "Je préfère explorer d'abord";
 
 /* Settings */
@@ -96,25 +72,22 @@
 "settings.autoScanEnabled" = "Analyser en arrière-plan";
 "settings.autoScanCaption" = "Garde discrètement le chiffre de la barre des menus à jour. Ne supprime jamais rien de lui-même.";
 
-"settings.autoCleanEnabled" = "Nettoyer les éléments sûrs selon un calendrier";
+"settings.autoCleanEnabled" = "Nettoyer ce qui est sans risque selon un planning";
 "settings.autoCleanFrequency" = "Fréquence";
 "settings.frequency.daily" = "Chaque jour";
 "settings.frequency.weekly" = "Chaque semaine";
 "settings.frequency.biweekly" = "Toutes les deux semaines";
 "settings.autoCleanLowDisk" = "Nettoyer aussi quand l'espace libre devient faible";
 "settings.autoCleanThreshold" = "Sous %d Go libres";
-"settings.autoCleanDeveloper" = "Inclure les caches Développeur";
+"settings.autoCleanDeveloper" = "Inclure les fichiers de développement";
 "settings.autoCleanDryRunNote" = "Désactivé tant que la simulation est le mode par défaut : rien n'est supprimé sans surveillance.";
-"settings.autoCleanScope.safe" = "Caches de niveau sûr uniquement";
-"settings.autoCleanScope.developer" = "Caches sûrs et caches Développeur (DerivedData, gestionnaires de paquets)";
-"settings.autoCleanCaption" = "%@. Les apps ouvertes sont ignorées, une notification indique ce qui a été récupéré, et chaque chemin figure dans le journal des suppressions.";
+"settings.autoCleanCaption" = "Dusty ne vide jamais la corbeille de lui-même, ignore ce qui est utilisé et vous prévient ensuite. Ces nettoyages sont définitifs.";
 
 "settings.section.stats" = "Statistiques";
 "settings.stats.lifetime" = "Récupéré au total";
 "settings.stats.cleans" = "Nettoyages";
 "settings.stats.since" = "Depuis";
 "settings.stats.recent" = "Nettoyages récents";
-"settings.stats.level" = "Niveau %d";
 
 "settings.section.updates" = "Mises à jour";
 "settings.updates.auto" = "Rechercher les mises à jour automatiquement";
@@ -123,18 +96,18 @@
 
 "settings.section.cleanupDefaults" = "Réglages de nettoyage";
 "settings.dryRunDefault" = "Simulation par défaut";
-"settings.moveToTrash" = "Garder les éléments Développeur et Profond dans la corbeille";
+"settings.moveToTrash" = "Mettre à la corbeille ce qui ne revient pas";
 
 "settings.section.safety" = "Sécurité";
-"settings.safety.body" = "Dusty applique une liste blanche stricte : seuls les chemins de CleanupTargetRegistry peuvent être supprimés, et jamais via un lien symbolique. Pas de sudo, aucun chemin protégé par SIP. Le seul dossier système accessible, /Library/Logs/DiagnosticReports, est optionnel et filtré par ancienneté.";
+"settings.safety.body" = "Dusty ne peut supprimer que dans une liste fixe de dossiers, jamais via un lien ni ce qu'une app a ouvert. Il ne demande pas votre mot de passe. La liste est publique, dans le code source.";
 "settings.safety.logPath" = "Journal des suppressions : ~/Library/Application Support/Dusty/";
 
 /* Notifications */
-"notification.action.cleanSafe" = "Nettoyage sûr";
+"notification.action.cleanSafe" = "Nettoyer";
 "notification.lowDisk.title" = "Espace disque faible";
-"notification.lowDisk.body" = "%@ disponibles. Récupérez de l'espace avec un nettoyage sûr.";
+"notification.lowDisk.body" = "Il reste %@. Dusty peut nettoyer ce que vos apps recréent toutes seules.";
 "notification.autoClean.title" = "Nettoyage automatique terminé";
-"notification.autoClean.body" = "Dusty a récupéré %@ de caches inutiles. Chaque chemin figure dans le journal des suppressions.";
+"notification.autoClean.body" = "Dusty a libéré %@. Chaque chemin est dans le journal des suppressions.";
 "notification.autoCleanLowDisk.title" = "L'espace disque devenait faible";
 "notification.autoCleanLowDisk.body" = "Dusty a libéré %@ automatiquement. Chaque chemin figure dans le journal des suppressions.";
 
@@ -142,17 +115,17 @@
 "time.justNow" = "à l'instant";
 
 /* Shortcuts actions */
-"intent.cleanSafe.title" = "Nettoyer les éléments sûrs";
-"intent.cleanSafe.shortTitle" = "Nettoyage sûr";
-"intent.cleanSafe.description" = "Supprime les caches et journaux sûrs trouvés par Dusty, exactement comme le bouton Nettoyage sûr. Les cibles dont l'app est ouverte sont ignorées, et chaque chemin supprimé est consigné dans le journal des suppressions.";
+"intent.cleanSafe.title" = "Nettoyer";
+"intent.cleanSafe.shortTitle" = "Nettoyer";
+"intent.cleanSafe.description" = "Supprime les caches et journaux que vos apps recréent toutes seules, comme le bouton de l'écran d'accueil de Dusty, mais sans annulation. Ce qui est utilisé est ignoré, la corbeille n'est jamais touchée et chaque chemin est inscrit dans le journal.";
 "intent.cleanSafe.busy" = "Dusty est déjà en train de nettoyer. Réessayez dans un instant.";
 "intent.cleanSafe.scanFailed" = "L'analyse a échoué, rien n'a été nettoyé.";
-"intent.cleanSafe.nothing" = "Rien à nettoyer en toute sécurité pour l'instant.";
-"intent.cleanSafe.nothingSkipped" = "Rien à nettoyer en toute sécurité pour l'instant. %@ était ouvert, son cache a donc été ignoré.";
+"intent.cleanSafe.nothing" = "Rien à nettoyer pour l'instant.";
+"intent.cleanSafe.nothingSkipped" = "Rien à nettoyer pour l'instant. %@ était utilisé, ses fichiers ont été ignorés.";
 "intent.reclaimable.title" = "Obtenir l'espace récupérable";
 "intent.reclaimable.shortTitle" = "Espace récupérable";
-"intent.reclaimable.description" = "Analyse les trois niveaux de nettoyage et renvoie l'espace que Dusty pourrait récupérer. Lecture seule : ne supprime rien.";
-"intent.reclaimable.result" = "%1$@ récupérables (dont %2$@ nettoyables automatiquement en toute sécurité).";
+"intent.reclaimable.description" = "Analyse le Mac et indique ce que Dusty pourrait libérer. Ne supprime rien.";
+"intent.reclaimable.result" = "%1$@ peuvent partir, dont %2$@ sans avoir à vérifier.";
 
 /* Navigation and menus */
 "nav.back" = "Retour";
@@ -168,61 +141,38 @@
 
 /* Home */
 "home.dryRunHelp" = "La simulation est activée : les nettoyages indiquent seulement ce qu’ils supprimeraient.";
-"home.levels" = "Niveaux de nettoyage";
-"home.level.nothing" = "Rien à nettoyer";
+"home.levels" = "Regardez vous-même";
 "home.level.hint" = "Affiche tous les éléments trouvés à ce niveau";
-"health.healthy" = "Bon état";
 "health.gettingFull" = "Se remplit";
 "health.low" = "Espace faible";
-"hero.availableOf" = "disponibles sur %@";
-"hero.legend.used" = "Utilisé";
-"hero.legend.cleanable" = "Récupérable";
-"hero.legend.free" = "Libre";
-"hero.scan.count" = "%1$d sur %2$d";
-"hero.notScanned.title" = "Voyez ce que vous pouvez récupérer";
-"hero.notScanned.body" = "Une analyse mesure les caches et les fichiers superflus, chemin par chemin. Elle ne supprime jamais rien.";
-"hero.canBeCleaned" = "récupérables";
+"hero.notScanned.body" = "Une analyse liste ce qui peut partir, avec sa taille. Elle ne supprime jamais rien.";
 "hero.cleaning" = "Nettoyage…";
-"hero.afterClean" = "Il vous restera ensuite %@ de libre";
-"hero.review" = "Voir le niveau %@";
 "hero.rescanHelp" = "Relancer l’analyse (⌘R)";
 
 /* Cleanup levels */
-"level.name.safe" = "Sûr";
-"level.name.developer" = "Développeur";
-"level.name.deep" = "Profond";
-"level.blurb.safe" = "Caches, journaux et Corbeille. Se régénère tout seul.";
-"level.blurb.developer" = "Données de compilation, simulateurs, caches de paquets.";
-"level.blurb.deep" = "Installeurs, archives, instantanés. À choisir à la main.";
 "level.selectAll" = "Tout sélectionner";
 "level.selectNone" = "Tout désélectionner";
 "level.notScanned.title" = "Pas encore analysé";
-"level.empty.title" = "Rien à nettoyer ici";
+"level.empty.title" = "Rien ici";
 "level.filter" = "Filtrer par nom ou chemin";
 "level.clearFilter" = "Effacer le filtre";
 "level.noMatches" = "Aucun résultat pour « %@ ».";
 "level.bar.selected" = "%@ sélectionnés";
 "level.bar.nothing" = "Aucune sélection";
-"level.bar.skipping" = "%@ ignoré tant qu’il est ouvert";
-"level.bar.pick" = "Cochez les éléments à supprimer";
+"level.bar.pick" = "Cochez ce qui doit partir";
 "level.bar.preview" = "Aperçu";
-"target.nothing" = "Rien trouvé";
 "target.showMore" = "Afficher %d de plus";
-"path.untouchedSince" = "inutilisé %@";
+"path.untouchedSince" = "Dernière utilisation %@";
 
 /* Confirmation and receipt */
 "confirm.titleBytes" = "Nettoyer %@ ?";
-"confirm.freeSpace" = "Espace libre";
-"confirm.logNote" = "Chaque chemin est consigné dans le journal des suppressions";
-"confirm.hideItems" = "Masquer les éléments";
-"confirm.action.deleteBytes" = "Supprimer %@";
 "toast.cleaned" = "%@ nettoyés";
-"toast.trashed" = "%@ placés dans la Corbeille";
+"toast.trashed" = "%@ mis à la corbeille";
 "toast.dryRun" = "Simulation : %@ seraient nettoyés";
 "toast.dryRunBody" = "Rien n’a été supprimé.";
-"toast.freeSpace" = "Espace libre %1$@ → %2$@";
+"toast.freeSpace" = "%@ libres maintenant";
 "toast.undoHelp" = "Tout remettre en place (⌘Z)";
-"insights.a11y.hint" = "Ouvre le niveau qui contient cet élément";
+"insights.a11y.hint" = "Ouvre la liste correspondante";
 
 /* Settings, redesigned */
 "settings.section.menuBar" = "Barre des menus";
@@ -236,7 +186,7 @@
 "settings.autoScanFrequency" = "Fréquence";
 "settings.threshold" = "Seuil";
 "settings.dryRunCaption" = "Les nettoyages indiquent ce qu’ils supprimeraient, sans rien supprimer.";
-"settings.moveToTrashCaption" = "Videz la Corbeille vous-même pour récupérer l’espace.";
+"settings.moveToTrashCaption" = "Anciens installeurs et archives Xcode. La place revient quand vous videz la corbeille.";
 "settings.logAge.title" = "Proposer les journaux système de plus de";
 "settings.about.tagline" = "Gratuit et open source.";
 "settings.about.source" = "Voir le code source";
@@ -246,10 +196,8 @@
 "memory.title" = "Mémoire";
 "memory.reading" = "Lecture de la mémoire…";
 "memory.subtitle" = "%@ de RAM · en direct";
-"memory.card.total" = "%@ de RAM";
 "memory.card.inUse" = "%1$@ utilisés sur %2$@";
 "memory.card.withSwap" = "%1$@ · %2$@ de swap";
-"memory.card.hint" = "Affiche les apps qui utilisent le plus de mémoire";
 "memory.pressure.normal" = "Normale";
 "memory.pressure.warning" = "Élevée";
 "memory.pressure.critical" = "Forte";
@@ -257,7 +205,6 @@
 "memory.pressure.warningSentence" = "Pression élevée";
 "memory.pressure.criticalSentence" = "Pression forte";
 "memory.pressure.help" = "Pression mémoire : l’effort que fait macOS pour trouver de la mémoire. C’est elle, et non la mémoire libre, qui dit si le Mac en manque.";
-"memory.hero.label" = "Mémoire physique";
 "memory.hero.usedOf" = "utilisés sur %@";
 "memory.a11y.value" = "%1$@ utilisés sur %2$@, %3$@";
 "memory.legend.apps" = "Apps";
@@ -338,3 +285,52 @@
 "memory.confirm.relaunchSaveNote" = "Si elle a du travail non enregistré, elle vous le demande d’abord.";
 "memory.card.idleApps" = "Inutilisées récemment : %@";
 "memory.card.freeHelp" = "Quitter les apps inutilisées récemment. Dusty les liste et demande d’abord.";
+
+/* Dusty 3 */
+"comeback.byItself" = "Revient tout seul";
+"comeback.download" = "Se retélécharge si besoin";
+"comeback.rebuild" = "Se recompile si besoin";
+"comeback.never" = "Ne revient pas";
+"confirm.noUndo" = "C'est définitif.";
+"confirm.permanent" = "%@ : supprimé tout de suite, sans annulation.";
+"confirm.toTrash" = "%@ : va à la corbeille. La place revient quand vous la videz.";
+"disk.freeOf" = "libres sur %@";
+"disk.legend.dust" = "Peut partir";
+"disk.legend.files" = "Vos fichiers";
+"hero.allClean" = "Rien à nettoyer pour l'instant";
+"hero.allClean.body" = "Dusty garde un œil dessus en arrière-plan.";
+"hero.allClean.more" = "Le plus simple est fait. Le reste demande votre avis.";
+"hero.clean" = "Nettoyer %@";
+"hero.cleanNote" = "Seulement ce que vos apps recréent toutes seules. Vous pouvez annuler pendant 30 secondes.";
+"level.bar.after" = "%@ libres ensuite";
+"path.shared" = "Semble peser %@, mais en partage l'essentiel avec des fichiers qui restent";
+"room.a11y.goal" = "Faire de la place pour %@";
+"room.goes" = "Ceci peut partir";
+"room.hint" = "Dusty choisit ce qui vous manquera le moins et vous le montre d'abord.";
+"room.less" = "5 Go de moins";
+"room.more" = "5 Go de plus";
+"room.missing" = "Il manque encore %@";
+"room.need" = "Libérer";
+"room.noMore" = "Dusty n'a rien trouvé d'autre de volumineux. Le reste du disque, ce sont vos fichiers.";
+"room.question" = "Besoin d'une quantité précise ?";
+"room.reached" = "C'est suffisant";
+"room.title" = "Faire de la place";
+"room.trash" = "Corbeille de plus de 30 jours";
+"room.yourCall" = "Ils sont volumineux, mais vous seul savez si vous en avez encore besoin.";
+"scan.found" = "%@ trouvés pour l'instant";
+"scan.looking" = "Recherche de ce qui peut partir";
+"scan.stop" = "Arrêter";
+"target.a11y.hide" = "Masque les éléments";
+"target.a11y.show" = "Affiche tous les éléments";
+"target.inUse" = "Utilisé par %@";
+"target.quit" = "Quitter %@";
+"target.quitToClean" = "%1$@ en utilise %2$@.";
+"toast.inTrash" = "%@ sont dans la corbeille jusqu'à ce que vous la vidiez.";
+"welcome.fact1" = "Documents, photos et e-mails sont hors de sa portée.";
+"welcome.fact2" = "Il laisse tranquilles les fichiers qu'une app utilise.";
+"welcome.fact3" = "Après un nettoyage, vous avez 30 secondes pour tout remettre.";
+"panel.footer.lifetime" = "%@ nettoyés jusqu'ici";
+
+/* Dusty 3 */
+"target.partlyInUse" = "%1$@ de plus utilisés par %2$@";
+"hero.quitForMore" = "Quittez %1$@ pour nettoyer %2$@ de plus.";

@@ -1,106 +1,89 @@
 import SwiftUI
 
-/// First run. A new user gives a cleaner about thirty seconds of attention; this
-/// spends them on the only thing that matters: why it can be trusted. Three
-/// facts, staggered in, then one action that runs the first scan.
+/// First run. A new user gives a cleaner about thirty seconds; this spends them on what
+/// the app does and why it can be trusted, then one button runs the first scan.
 struct WelcomeView: View {
     let onScan: () -> Void
     let onSkip: () -> Void
     @State private var revealed = false
+    @State private var cleared: Date?
+    @State private var dust = 0.3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 20)
-            hero
-            Spacer(minLength: 22)
-            facts
-                .padding(.horizontal, DustyTheme.gutter)
-            Spacer(minLength: 22)
-            actions
-                .padding(.horizontal, 24)
-                .padding(.bottom, 20)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                BrandMark(size: 24)
+                Text(verbatim: "Dusty")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(DustyTheme.ink)
+            }
+            .padding(.top, 26)
+
+            Spacer(minLength: 24)
+
+            DiskBar(used: 0.5, dust: dust, clearedAt: cleared, height: 76)
+            Text(L10n.t("welcome.title", "Your disk is full of things your Mac can make again."))
+                .font(.system(size: 26, weight: .semibold))
+                .tracking(-0.5)
+                .foregroundStyle(DustyTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 24)
+            Text(L10n.t("welcome.subtitle", "Dusty finds them and shows you each one. You decide what goes."))
+                .font(.system(size: 14))
+                .foregroundStyle(DustyTheme.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 12) {
+                fact(L10n.t("welcome.fact1", "Documents, photos and mail are out of its reach."))
+                fact(L10n.t("welcome.fact2", "It leaves files alone while an app is using them."))
+                fact(L10n.t("welcome.fact3", "After a clean you have 30 seconds to put everything back."))
+            }
+            .padding(.top, 24)
+
+            Spacer(minLength: 24)
+
+            VStack(spacing: 14) {
+                Button(L10n.t("panel.scan.start", "Scan my Mac"), action: onScan)
+                    .buttonStyle(DustyPrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityHint(L10n.t("welcome.scan.hint", "Scans for space to free. Nothing is deleted."))
+                Button(L10n.t("welcome.skip", "I'll look around first"), action: onSkip)
+                    .buttonStyle(DustyLinkButtonStyle(tint: DustyTheme.inkSoft))
+                    .font(.system(size: 13))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 22)
         }
-        .onAppear { revealed = true }
+        .padding(.horizontal, 28)
+        .opacity(revealed || reduceMotion ? 1 : 0)
+        .animation(.easeOut(duration: 0.35), value: revealed)
+        .task {
+            revealed = true
+            guard !reduceMotion else { return }
+            // The whole app in one picture: the dust goes, the files stay, and it settles
+            // again over time.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
+                cleared = Date()
+                dust = 0
+                try? await Task.sleep(nanoseconds: 3_200_000_000)
+                withAnimation(.easeInOut(duration: 1.8)) { dust = 0.3 }
+            }
+        }
     }
 
-    private var hero: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [DustyTheme.azure.opacity(0.35), .clear],
-                                         center: .center, startRadius: 4, endRadius: 70))
-                    .frame(width: 150, height: 150)
-                BrandMark(size: 76)
-                    .scaleEffect(revealed || reduceMotion ? 1 : 0.7)
-                    .opacity(revealed ? 1 : 0)
-                    .animation(.spring(response: 0.55, dampingFraction: 0.7), value: revealed)
-            }
-            .frame(height: 110)
-            .accessibilityHidden(true)
-
-            VStack(spacing: 5) {
-                Text(L10n.t("welcome.title", "Welcome to Dusty"))
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                Text(L10n.t("welcome.subtitle", "A disk cleaner that shows its work."))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
+    private func fact(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(DustyTheme.accent)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(DustyTheme.ink)
+                .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var facts: some View {
-        VStack(spacing: 0) {
-            fact(index: 0, symbol: "list.bullet.rectangle.fill", tint: DustyTheme.azure,
-                 title: L10n.t("welcome.row1.title", "It shows its work"),
-                 text: L10n.t("welcome.row1.text", "A scan lists every path and its size before anything happens. Scanning never deletes."))
-            Hairline(leading: 58)
-            fact(index: 1, symbol: "checkmark.shield.fill", tint: DustyTheme.safe,
-                 title: L10n.t("welcome.row2.title", "Allowlist only"),
-                 text: L10n.t("welcome.row2.text", "Dusty can only delete from a fixed registry of cache and junk paths. Documents, Photos, and Mail are unreachable by design."))
-            Hairline(leading: 58)
-            fact(index: 2, symbol: "arrow.uturn.backward", tint: DustyTheme.developer,
-                 title: L10n.t("welcome.row3.title", "Undo, plus a receipt"),
-                 text: L10n.t("welcome.row3.text", "Cleans pass through the Trash with an Undo window, and every deletion is written to a log you can open."))
-        }
-        .dustyCard()
-    }
-
-    private func fact(index: Int, symbol: String, tint: Color, title: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            IconTile(symbol: symbol, tint: tint, size: 30)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(text)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .opacity(revealed ? 1 : 0)
-        .offset(y: revealed || reduceMotion ? 0 : 12)
-        .animation(.spring(response: 0.5, dampingFraction: 0.82).delay(0.12 + Double(index) * 0.08), value: revealed)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var actions: some View {
-        VStack(spacing: 12) {
-            Button(action: onScan) {
-                Label(L10n.t("welcome.scan", "Scan my Mac"), systemImage: "magnifyingglass")
-            }
-            .buttonStyle(DustyPrimaryButtonStyle())
-            .keyboardShortcut(.defaultAction)
-            .accessibilityHint(L10n.t("welcome.scan.hint", "Scans for reclaimable space. Nothing is deleted."))
-
-            Button(L10n.t("welcome.skip", "I'll look around first"), action: onSkip)
-                .buttonStyle(DustyLinkButtonStyle(tint: .secondary))
-                .font(.subheadline.weight(.medium))
-        }
-        .opacity(revealed ? 1 : 0)
-        .animation(.easeOut(duration: 0.35).delay(0.4), value: revealed)
     }
 }

@@ -5,8 +5,6 @@
 "about.desktop-app-caches" = "Pareil pour Slack, VS Code et les autres apps basées sur Chromium. Messages et réglages restent.";
 "target.user-logs" = "Journaux des apps";
 "about.user-logs" = "Des notes que les apps écrivent sur leur travail. Utiles seulement pour signaler un problème.";
-"target.empty-trash" = "Corbeille";
-"about.empty-trash" = "Ce que vous avez jeté. Seuls les éléments de plus de 30 jours sont cochés, et c'est définitif.";
 "target.safari-cache" = "Cache Safari";
 "about.safari-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.chrome-cache" = "Cache Chrome";
@@ -93,6 +91,8 @@
 "about.unity-cache" = "Des paquets et assets téléchargés par Unity. Vos projets restent.";
 "target.docker-prune" = "Données Docker inutilisées";
 "about.docker-prune" = "Les images inutilisées, le cache de build et les conteneurs arrêtés. Les volumes, avec les bases de données, restent.";
+"target.empty-trash" = "Corbeille";
+"about.empty-trash" = "Ce que vous avez jeté. La vider est définitif.";
 "target.downloads-installers" = "Anciens installeurs dans Téléchargements";
 "about.downloads-installers" = "Des installeurs arrivés dans votre dossier Téléchargements il y a plus de 30 jours.";
 "target.ios-firmware" = "Mises à jour iPhone et iPad";
@@ -120,7 +120,7 @@
 "level.deep.title" = "À vous de choisir";
 "level.safe.subtitle" = "Vos apps recréent tout cela toutes seules.";
 "level.developer.subtitle" = "Retéléchargé ou recompilé quand vous en avez besoin.";
-"level.deep.subtitle" = "De gros éléments que vous seul pouvez juger. Rien n'est coché.";
+"level.deep.subtitle" = "De gros éléments que vous seul pouvez juger.";
 "docker.prune.item" = "Images inutilisées, cache de build et conteneurs arrêtés";
 "skip.inUse" = "utilisé par %@";
 "advisory.orphan.title" = "%@ : données restantes";

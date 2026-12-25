@@ -25,15 +25,6 @@ APP_RESOURCES = "Dusty/Dusty/Resources"
 APP_SOURCES = "Dusty/Dusty"
 ENGINE_RESOURCES = "CleanerEngine/Sources/CleanerEngine/Resources"
 
-# Keys chosen at the call site by a condition, so the literal never appears
-# next to an L10n call.
-DYNAMIC_KEYS = {
-    "target.a11y.showItems",
-    "target.a11y.hideItems",
-    "result.skipped.show",
-    "result.skipped.hide",
-}
-
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?(?:@|d|f|ld|lld|s)")
 
 
@@ -70,7 +61,7 @@ def keys_used_in_swift(root):
                 source = handle.read()
             used |= set(re.findall(r'L10n\.[tf]\(\s*"([^"]+)"', source))
             used |= set(re.findall(r'LocalizedStringResource\(\s*"([^"]+)"', source))
-    return used | DYNAMIC_KEYS
+    return used
 
 
 def check(name, resources, used=None):
@@ -107,14 +98,15 @@ def main():
     engine_problems, engine_count = check("engine", ENGINE_RESOURCES)
     problems += engine_problems
 
-    # Every cleanup target needs a name, and the registry is the list that grows.
+    # Every cleanup target needs a name and an explanation, and the registry is the list that grows.
     with open("CleanerEngine/Sources/CleanerEngine/CleanupTargetRegistry.swift", encoding="utf-8") as handle:
         target_ids = set(re.findall(r'^\s*id:\s*"([^"]+)"', handle.read(), re.M))
     for locale in LOCALES:
         names = table(ENGINE_RESOURCES, locale)
         for target in sorted(target_ids):
-            if "target." + target not in names:
-                problems.append("engine: %s has no name for target %s" % (locale, target))
+            for kind in ("target.", "about."):
+                if kind + target not in names:
+                    problems.append("engine: %s has no %s%s" % (locale, kind, target))
 
     if problems:
         for problem in problems:

@@ -11,57 +11,40 @@
 "menubar.toClean" = "%1$@ · %2$@ к очистке";
 
 /* Panel header and scan */
-"panel.scan.scanning" = "Сканирование…";
 "panel.scan.rescan" = "Сканировать снова";
-"panel.scan.start" = "Сканировать диск";
+"panel.scan.start" = "Сканировать Mac";
 "panel.scan.starting" = "Запуск…";
-"panel.scan.lastScan" = "Последнее сканирование: %@";
 
 /* Panel footer */
 "panel.footer.madeBy" = "автор";
 "panel.footer.openSite" = "Открыть toprak.sh";
 
-/* All-clean card */
-"panel.allClean.title" = "Всё чисто";
-"panel.allClean.body" = "Сейчас освобождать нечего. Dusty продолжает следить в фоне.";
-"panel.allClean.bodyChecked" = "Освобождать нечего (проверено %@). Dusty продолжает следить в фоне.";
-
 /* Free space header */
 "header.a11y.label" = "Место на диске";
 "header.a11y.value" = "%1$@ свободно из %2$@, занято %3$d процентов";
 
-/* Reclaimable summary */
-"reclaim.cleanSafe" = "Безопасная очистка · %@";
-
 /* Insights */
-"insights.title" = "Наблюдения";
+"insights.title" = "Полезно знать";
 "insights.forecast" = "%1$@ до заполнения диска при текущем темпе (%2$@ в день).";
 "insights.horizon.lessThanDay" = "Меньше суток";
 
 /* Cleanup level sections */
 "level.clean" = "Очистить";
-"level.notScanned" = "Запустите сканирование, чтобы увидеть, что есть на этом уровне.";
-"level.a11y.cleanLabel" = "Очистить элементы уровня %@";
-
-/* Target rows */
-"target.skippedWhileOpen" = "Пропускается, пока %@ открыт";
+"level.notScanned" = "Сканирование покажет, что здесь есть.";
 
 /* Confirmation */
-"confirm.title.dryRun" = "Предпросмотр очистки";
-"confirm.skippingApps" = "Кэш %@ пропускается, приложение открыто";
+"confirm.title.dryRun" = "Предпросмотр: очистить %@";
 "confirm.dryRunNote" = "Симуляция: ничего не будет удалено";
-"confirm.undoNote" = "Несколько секунд можно вернуть обратно";
-"confirm.trashNote" = "Элементы останутся в корзине, пока вы её не очистите";
-"confirm.action.dryRun" = "Запустить симуляцию";
+"confirm.undoNote" = "30 секунд всё можно вернуть.";
+"confirm.action.dryRun" = "Показать, что будет удалено";
 
 /* Result banner */
-"result.body.trashed" = "Очистите корзину, чтобы освободить это место.";
-"result.body.undoable" = "Вернуть можно ещё несколько секунд.";
+"result.body.undoable" = "Передумали? Верните назад.";
 "result.skippedLine" = "%1$@: %2$@";
 
 /* Full Disk Access */
-"fda.title" = "Рекомендуется полный доступ к диску";
-"fda.body" = "Выдайте доступ в Системных настройках, чтобы сканировать системные журналы и защищённые кэши.";
+"fda.title" = "macOS скрывает от Dusty некоторые папки";
+"fda.body" = "Включите для Dusty полный доступ к диску, чтобы учесть корзину и некоторые системные кэши.";
 
 /* Errors */
 "error.noSelection" = "Выберите хотя бы один элемент для очистки.";
@@ -71,16 +54,9 @@
 "error.restorePartial" = "Восстановлено %1$d из %2$d. Часть вернуть не удалось (исходное место могло быть занято).";
 
 /* Welcome */
-"welcome.title" = "Добро пожаловать в Dusty";
-"welcome.subtitle" = "Очистка диска, которая показывает свою работу.";
-"welcome.row1.title" = "Показывает свою работу";
-"welcome.row1.text" = "Сканирование перечисляет каждый путь и его размер до того, как что-то произойдёт. Сканирование никогда не удаляет.";
-"welcome.row2.title" = "Только белый список";
-"welcome.row2.text" = "Dusty может удалять лишь из фиксированного реестра кэшей и мусора. До «Документов», «Фото» и «Почты» он не дотянется по устройству программы.";
-"welcome.row3.title" = "Возврат и подтверждение";
-"welcome.row3.text" = "Очистка проходит через корзину с окном возврата, а каждое удаление записывается в журнал, который можно открыть.";
-"welcome.scan" = "Сканировать мой Mac";
-"welcome.scan.hint" = "Ищет место, которое можно освободить. Ничего не удаляется.";
+"welcome.title" = "Диск полон вещей, которые Mac может создать заново.";
+"welcome.subtitle" = "Dusty находит их и показывает каждую. Вы решаете, что убрать.";
+"welcome.scan.hint" = "Ищет, что можно освободить. Ничего не удаляется.";
 "welcome.skip" = "Сначала осмотрюсь";
 
 /* Settings */
@@ -96,25 +72,22 @@
 "settings.autoScanEnabled" = "Сканировать в фоне";
 "settings.autoScanCaption" = "Незаметно держит цифру в строке меню свежей. Само по себе ничего не удаляет.";
 
-"settings.autoCleanEnabled" = "Чистить безопасные элементы по расписанию";
+"settings.autoCleanEnabled" = "Чистить безопасное по расписанию";
 "settings.autoCleanFrequency" = "Частота";
 "settings.frequency.daily" = "Каждый день";
 "settings.frequency.weekly" = "Каждую неделю";
 "settings.frequency.biweekly" = "Раз в две недели";
 "settings.autoCleanLowDisk" = "Чистить и когда свободного места мало";
 "settings.autoCleanThreshold" = "Ниже %d ГБ свободно";
-"settings.autoCleanDeveloper" = "Включить кэши разработки";
+"settings.autoCleanDeveloper" = "Включая файлы разработчика";
 "settings.autoCleanDryRunNote" = "Выключено, пока симуляция стоит по умолчанию: без присмотра ничего не удаляется.";
-"settings.autoCleanScope.safe" = "Только кэши безопасного уровня";
-"settings.autoCleanScope.developer" = "Безопасные кэши и кэши разработки (DerivedData, менеджеры пакетов)";
-"settings.autoCleanCaption" = "%@. Открытые приложения пропускаются, уведомление сообщает, сколько освободилось, и каждый путь попадает в журнал удалений.";
+"settings.autoCleanCaption" = "Dusty никогда сам не очищает корзину, пропускает то, что используется, и сообщает о результате. Такую очистку отменить нельзя.";
 
 "settings.section.stats" = "Статистика";
 "settings.stats.lifetime" = "Освобождено за всё время";
 "settings.stats.cleans" = "Очисток";
 "settings.stats.since" = "С";
 "settings.stats.recent" = "Недавние очистки";
-"settings.stats.level" = "Уровень %d";
 
 "settings.section.updates" = "Обновления";
 "settings.updates.auto" = "Проверять обновления автоматически";
@@ -123,18 +96,18 @@
 
 "settings.section.cleanupDefaults" = "Параметры очистки";
 "settings.dryRunDefault" = "Симуляция по умолчанию";
-"settings.moveToTrash" = "Оставлять элементы уровней «Разработка» и «Глубокий» в корзине";
+"settings.moveToTrash" = "Отправлять невосстановимое в корзину";
 
 "settings.section.safety" = "Безопасность";
-"settings.safety.body" = "Dusty придерживается строгого белого списка: удалить можно только пути из CleanupTargetRegistry, и никогда через символьную ссылку. Без sudo, без путей под защитой SIP. Единственная системная папка, до которой он дотягивается, /Library/Logs/DiagnosticReports, подключается вручную и фильтруется по возрасту файлов.";
+"settings.safety.body" = "Dusty удаляет только из фиксированного списка папок, никогда по ссылке и никогда то, что открыто в приложении. Пароль он не спрашивает. Список открыт, он в исходном коде.";
 "settings.safety.logPath" = "Журнал удалений: ~/Library/Application Support/Dusty/";
 
 /* Notifications */
-"notification.action.cleanSafe" = "Безопасная очистка";
+"notification.action.cleanSafe" = "Очистить";
 "notification.lowDisk.title" = "Мало места на диске";
-"notification.lowDisk.body" = "Доступно %@. Освободите место безопасной очисткой.";
+"notification.lowDisk.body" = "Осталось %@. Dusty может убрать то, что приложения создадут снова сами.";
 "notification.autoClean.title" = "Автоочистка завершена";
-"notification.autoClean.body" = "Dusty освободил %@ кэш-мусора. Каждый путь есть в журнале удалений.";
+"notification.autoClean.body" = "Dusty освободил %@. Каждый путь записан в журнал удалений.";
 "notification.autoCleanLowDisk.title" = "Места на диске оставалось мало";
 "notification.autoCleanLowDisk.body" = "Dusty освободил %@ автоматически. Каждый путь есть в журнале удалений.";
 
@@ -142,17 +115,17 @@
 "time.justNow" = "только что";
 
 /* Shortcuts actions */
-"intent.cleanSafe.title" = "Очистить безопасные элементы";
-"intent.cleanSafe.shortTitle" = "Безопасная очистка";
-"intent.cleanSafe.description" = "Удаляет безопасные кэши и журналы, найденные Dusty, ровно как кнопка безопасной очистки. Цели с открытым приложением пропускаются, а каждый удалённый путь записывается в журнал удалений.";
+"intent.cleanSafe.title" = "Очистить";
+"intent.cleanSafe.shortTitle" = "Очистить";
+"intent.cleanSafe.description" = "Удаляет кэши и журналы, которые приложения создадут снова сами, как кнопка на главном экране Dusty, но без отмены. То, что используется, пропускается, корзина не затрагивается, каждый путь пишется в журнал.";
 "intent.cleanSafe.busy" = "Dusty уже чистит. Попробуйте через мгновение.";
 "intent.cleanSafe.scanFailed" = "Сканирование не удалось, ничего не очищено.";
-"intent.cleanSafe.nothing" = "Сейчас безопасно чистить нечего.";
-"intent.cleanSafe.nothingSkipped" = "Сейчас безопасно чистить нечего. %@ был открыт, поэтому его кэш пропущен.";
+"intent.cleanSafe.nothing" = "Сейчас чистить нечего.";
+"intent.cleanSafe.nothingSkipped" = "Сейчас чистить нечего. %@ используется, поэтому его файлы пропущены.";
 "intent.reclaimable.title" = "Узнать освобождаемое место";
 "intent.reclaimable.shortTitle" = "Освобождаемое место";
-"intent.reclaimable.description" = "Сканирует все три уровня очистки и возвращает, сколько места мог бы освободить Dusty. Только чтение: ничего не удаляет.";
-"intent.reclaimable.result" = "%1$@ можно освободить (из них %2$@ безопасно чистить автоматически).";
+"intent.reclaimable.description" = "Сканирует Mac и сообщает, сколько может освободить Dusty. Ничего не удаляет.";
+"intent.reclaimable.result" = "Можно убрать %1$@, из них %2$@ без проверки.";
 
 /* Navigation and menus */
 "nav.back" = "Назад";
@@ -168,61 +141,38 @@
 
 /* Home */
 "home.dryRunHelp" = "Симуляция включена: очистка только показывает, что было бы удалено.";
-"home.levels" = "Уровни очистки";
-"home.level.nothing" = "Нечего очищать";
+"home.levels" = "Посмотреть самому";
 "home.level.hint" = "Показывает все элементы, найденные на этом уровне";
-"health.healthy" = "В норме";
 "health.gettingFull" = "Заполняется";
 "health.low" = "Мало места";
-"hero.availableOf" = "свободно из %@";
-"hero.legend.used" = "Занято";
-"hero.legend.cleanable" = "Можно очистить";
-"hero.legend.free" = "Свободно";
-"hero.scan.count" = "%1$d из %2$d";
-"hero.notScanned.title" = "Узнайте, сколько можно освободить";
-"hero.notScanned.body" = "Сканирование измеряет кэши и мусор, путь за путём. Оно никогда ничего не удаляет.";
-"hero.canBeCleaned" = "можно очистить";
+"hero.notScanned.body" = "Сканирование показывает, что можно убрать и сколько это занимает. Оно ничего не удаляет.";
 "hero.cleaning" = "Очистка…";
-"hero.afterClean" = "После очистки будет свободно %@";
-"hero.review" = "Открыть уровень «%@»";
 "hero.rescanHelp" = "Сканировать снова (⌘R)";
 
 /* Cleanup levels */
-"level.name.safe" = "Безопасный";
-"level.name.developer" = "Разработка";
-"level.name.deep" = "Глубокий";
-"level.blurb.safe" = "Кэши, логи и Корзина. Восстанавливается само.";
-"level.blurb.developer" = "Данные сборки, симуляторы, кэши пакетов.";
-"level.blurb.deep" = "Установщики, архивы, снимки. Выбор вручную.";
 "level.selectAll" = "Выбрать все";
 "level.selectNone" = "Снять выбор";
 "level.notScanned.title" = "Ещё не сканировалось";
-"level.empty.title" = "Здесь нечего очищать";
+"level.empty.title" = "Здесь пусто";
 "level.filter" = "Фильтр по имени или пути";
 "level.clearFilter" = "Сбросить фильтр";
 "level.noMatches" = "Ничего не найдено по запросу «%@».";
 "level.bar.selected" = "Выбрано %@";
 "level.bar.nothing" = "Ничего не выбрано";
-"level.bar.skipping" = "%@ пропускается, пока открыт";
-"level.bar.pick" = "Отметьте, что нужно удалить";
+"level.bar.pick" = "Отметьте, что убрать";
 "level.bar.preview" = "Просмотр";
-"target.nothing" = "Ничего не найдено";
 "target.showMore" = "Показать ещё %d";
-"path.untouchedSince" = "не трогали %@";
+"path.untouchedSince" = "Последнее использование: %@";
 
 /* Confirmation and receipt */
 "confirm.titleBytes" = "Очистить %@?";
-"confirm.freeSpace" = "Свободно";
-"confirm.logNote" = "Каждый путь записывается в журнал удалений";
-"confirm.hideItems" = "Скрыть элементы";
-"confirm.action.deleteBytes" = "Удалить %@";
 "toast.cleaned" = "Очищено %@";
-"toast.trashed" = "В Корзину перемещено %@";
+"toast.trashed" = "%@ в корзине";
 "toast.dryRun" = "Симуляция: было бы очищено %@";
 "toast.dryRunBody" = "Ничего не удалено.";
-"toast.freeSpace" = "Свободно %1$@ → %2$@";
+"toast.freeSpace" = "Теперь свободно %@";
 "toast.undoHelp" = "Вернуть всё на место (⌘Z)";
-"insights.a11y.hint" = "Открывает уровень с этим элементом";
+"insights.a11y.hint" = "Открывает список, где это находится";
 
 /* Settings, redesigned */
 "settings.section.menuBar" = "Строка меню";
@@ -236,7 +186,7 @@
 "settings.autoScanFrequency" = "Как часто";
 "settings.threshold" = "Порог";
 "settings.dryRunCaption" = "Очистка показывает, что было бы удалено, и ничего не удаляет.";
-"settings.moveToTrashCaption" = "Очистите Корзину сами, чтобы освободить место.";
+"settings.moveToTrashCaption" = "Старые установщики и архивы Xcode. Место освободится после очистки корзины.";
 "settings.logAge.title" = "Предлагать системные логи старше";
 "settings.about.tagline" = "Бесплатно и с открытым кодом.";
 "settings.about.source" = "Исходный код";
@@ -246,10 +196,8 @@
 "memory.title" = "Память";
 "memory.reading" = "Читаем память…";
 "memory.subtitle" = "ОЗУ %@ · обновляется вживую";
-"memory.card.total" = "ОЗУ %@";
 "memory.card.inUse" = "Занято %1$@ из %2$@";
 "memory.card.withSwap" = "%1$@ · подкачка %2$@";
-"memory.card.hint" = "Показывает приложения, которые занимают больше всего памяти";
 "memory.pressure.normal" = "Норма";
 "memory.pressure.warning" = "Повышена";
 "memory.pressure.critical" = "Высокая";
@@ -257,7 +205,6 @@
 "memory.pressure.warningSentence" = "Нагрузка повышена";
 "memory.pressure.criticalSentence" = "Нагрузка высокая";
 "memory.pressure.help" = "Нагрузка на память: насколько усердно macOS ищет свободную память. Именно она, а не объём свободной памяти, показывает, хватает ли Mac памяти.";
-"memory.hero.label" = "Физическая память";
 "memory.hero.usedOf" = "занято из %@";
 "memory.a11y.value" = "Занято %1$@ из %2$@, %3$@";
 "memory.legend.apps" = "Приложения";
@@ -338,3 +285,52 @@
 "memory.confirm.relaunchSaveNote" = "Если есть несохранённая работа, оно сначала спросит.";
 "memory.card.idleApps" = "Давно не использовались: %@";
 "memory.card.freeHelp" = "Завершить давно не используемые приложения. Dusty покажет их и сначала спросит.";
+
+/* Dusty 3 */
+"comeback.byItself" = "Появится само";
+"comeback.download" = "Скачается снова при необходимости";
+"comeback.rebuild" = "Соберётся снова при необходимости";
+"comeback.never" = "Не вернётся";
+"confirm.noUndo" = "Отменить это нельзя.";
+"confirm.permanent" = "%@: удаляется сразу, без отмены.";
+"confirm.toTrash" = "%@: отправится в корзину. Место освободится, когда вы её очистите.";
+"disk.freeOf" = "свободно из %@";
+"disk.legend.dust" = "Можно убрать";
+"disk.legend.files" = "Ваши файлы";
+"hero.allClean" = "Сейчас чистить нечего";
+"hero.allClean.body" = "Dusty следит за этим в фоне.";
+"hero.allClean.more" = "Простое уже сделано. На остальное взгляните сами.";
+"hero.clean" = "Очистить %@";
+"hero.cleanNote" = "Только то, что приложения создадут снова сами. 30 секунд это можно отменить.";
+"level.bar.after" = "После этого свободно %@";
+"path.shared" = "Выглядит как %@, но большую часть делит с файлами, которые останутся";
+"room.a11y.goal" = "Освободить %@";
+"room.goes" = "Это можно убрать";
+"room.hint" = "Dusty выберет то, о чём вы меньше всего пожалеете, и сначала покажет вам.";
+"room.less" = "На 5 ГБ меньше";
+"room.more" = "На 5 ГБ больше";
+"room.missing" = "Ещё не хватает %@";
+"room.need" = "Освободить";
+"room.noMore" = "Больше ничего крупного Dusty не нашёл. Остальное на диске: ваши файлы.";
+"room.question" = "Нужно определённое количество?";
+"room.reached" = "Этого достаточно";
+"room.title" = "Освободить место";
+"room.trash" = "Корзина старше 30 дней";
+"room.yourCall" = "Они большие, но только вы знаете, нужны ли они ещё.";
+"scan.found" = "Пока найдено %@";
+"scan.looking" = "Ищу то, что можно убрать";
+"scan.stop" = "Стоп";
+"target.a11y.hide" = "Скрывает элементы";
+"target.a11y.show" = "Показывает все элементы";
+"target.inUse" = "Используется: %@";
+"target.quit" = "Завершить %@";
+"target.quitToClean" = "%1$@ использует из этого %2$@.";
+"toast.inTrash" = "%@ из этого в корзине, пока вы её не очистите.";
+"welcome.fact1" = "До документов, фото и почты он не дотянется.";
+"welcome.fact2" = "Он не трогает файлы, пока ими пользуется приложение.";
+"welcome.fact3" = "После очистки у вас есть 30 секунд, чтобы всё вернуть.";
+"panel.footer.lifetime" = "Всего очищено %@";
+
+/* Dusty 3 */
+"target.partlyInUse" = "Ещё %1$@ использует %2$@";
+"hero.quitForMore" = "Завершите %1$@, чтобы очистить ещё %2$@.";

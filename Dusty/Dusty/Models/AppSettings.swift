@@ -48,6 +48,8 @@ final class AppSettings: ObservableObject {
 
     @AppStorage("refreshIntervalSeconds") var refreshIntervalSeconds: Double = 30
     @AppStorage("dryRunDefault") var dryRunDefault: Bool = false
+    /// Things nothing can make again (installers, archives) go to the Trash and stay
+    /// there. Everything else is deleted when the undo time is over.
     @AppStorage("moveToTrashDefault") var moveToTrashDefault: Bool = true
     @AppStorage("logAgeThresholdDays") var logAgeThresholdDays: Int = 30
 
@@ -138,7 +140,7 @@ final class AppSettings: ObservableObject {
     var cleanerOptions: CleanerOptions {
         CleanerOptions(
             dryRun: dryRunDefault,
-            moveToTrash: moveToTrashDefault,
+            disposal: .undoable(trashIrreplaceable: moveToTrashDefault),
             logAgeThresholdDays: logAgeThresholdDays
         )
     }

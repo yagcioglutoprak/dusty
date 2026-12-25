@@ -82,11 +82,23 @@ final class UndoTests: TestHomeCase {
 
     // MARK: - Trash
 
-    func testRecentTrashIsListedButNotTicked() async throws {
-        try write(".Trash/yesterday.pdf")
+    func testTheTrashIsListedButNeverTicked() async throws {
+        // Edited a year ago, thrown away just now: its age is the time in the Trash.
+        try write(".Trash/contract.pdf", daysOld: 365)
         let result = await engine().scanTarget(target("empty-trash"))
-        XCTAssertEqual(result.resolvedPaths.count, 1)
-        XCTAssertFalse(result.resolvedPaths[0].isSelected)
+        let item = try XCTUnwrap(result.resolvedPaths.first)
+        XCTAssertFalse(item.isSelected)
+        XCTAssertNil(RoomPlanner.regret(item, of: result.target, now: Date()), "Too recent for a plan to take it")
+        XCTAssertNotNil(RoomPlanner.regret(item, of: result.target, now: Date().addingTimeInterval(31 * 86400)))
+    }
+
+    func testEverythingAtTheSafeLevelCanBeUndone() {
+        // The button on the home screen promises that.
+        for target in CleanupTargetRegistry.level1 {
+            XCTAssertFalse(target.bypassesTrash, target.id)
+            XCTAssertNotEqual(target.comeback, .never, target.id)
+            XCTAssertEqual(target.action, .files, target.id)
+        }
     }
 
     func testTheTrashIsNeverEmptiedWithoutSomebodyWatching() {

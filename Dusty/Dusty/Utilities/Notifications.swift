@@ -13,7 +13,7 @@ enum LowDiskNotifier {
         let center = UNUserNotificationCenter.current()
         let action = UNNotificationAction(
             identifier: cleanActionID,
-            title: L10n.t("notification.action.cleanSafe", "Clean Safe"),
+            title: L10n.t("notification.action.cleanSafe", "Clean up"),
             options: [.foreground]
         )
         // One call registers every category: `setNotificationCategories`
@@ -46,7 +46,7 @@ enum LowDiskNotifier {
         content.title = L10n.t("notification.lowDisk.title", "Low disk space")
         content.body = L10n.f(
             "notification.lowDisk.body",
-            "%@ available. Reclaim space with a Safe clean.",
+            "%@ left. Dusty can clear what your apps make again on their own.",
             DiskSpaceMonitor.formatBytes(freeBytes)
         )
         content.categoryIdentifier = categoryID
@@ -83,7 +83,7 @@ enum AutoCleanNotifier {
             content.title = L10n.t("notification.autoClean.title", "Auto-clean finished")
             content.body = L10n.f(
                 "notification.autoClean.body",
-                "Dusty reclaimed %@ of cached junk. Every path is in the deletion log.",
+                "Dusty freed %@. Every path is in the deletion log.",
                 freed
             )
         case .lowDisk:
@@ -160,13 +160,17 @@ enum MemoryPressureNotifier {
 /// activated and the panel opens on the right screen at the next click.
 @MainActor
 enum MenuBarPanel {
+    static var isOpen: Bool {
+        NSApp.windows.contains { $0.isVisible && $0.className.contains("MenuBarExtra") }
+    }
+
     static func open() {
         NSApp.activate(ignoringOtherApps: true)
         Task { @MainActor in
             // Give activation a moment, or the panel can open and lose focus at once.
             try? await Task.sleep(nanoseconds: 200_000_000)
             // Already open: a click would close it.
-            if NSApp.windows.contains(where: { $0.isVisible && $0.className.contains("MenuBarExtra") }) { return }
+            if isOpen { return }
             for window in NSApp.windows {
                 if let button = statusBarButton(in: window.contentView) {
                     button.performClick(nil)

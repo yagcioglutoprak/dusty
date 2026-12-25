@@ -22,7 +22,7 @@ public enum CleanupLevel: Int, CaseIterable, Codable, Sendable, Comparable, Iden
         case .developer:
             return L10n.t("level.developer.subtitle", "Downloaded or built again when you need it.")
         case .deep:
-            return L10n.t("level.deep.subtitle", "Large things only you can judge. Nothing is ticked.")
+            return L10n.t("level.deep.subtitle", "Large things only you can judge.")
         }
     }
 

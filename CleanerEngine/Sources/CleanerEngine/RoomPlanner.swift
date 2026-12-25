@@ -23,6 +23,7 @@ public enum RoomPlanner {
     /// Below this a suggestion is not worth reading.
     static let minimumSuggestionBytes: Int64 = 100_000_000
     static let maxSuggestions = 5
+    static let trashAgeDays = 30.0
 
     public static func plan(goal: Int64, in scan: FullScanResult, now: Date = Date()) -> Plan {
         var candidates: [(item: ResolvedPath, regret: Int)] = []
@@ -82,8 +83,9 @@ public enum RoomPlanner {
         switch target.comeback {
         case .byItself: return 0
         case .never:
-            // Trash past its 30 days was thrown away once already.
-            return target.id == "empty-trash" && item.isSelected ? 1 : nil
+            // It was thrown away once already, longer ago than the 30 days after which
+            // macOS itself offers to empty the Trash.
+            return target.id == "empty-trash" && idleDays >= trashAgeDays ? 1 : nil
         case .download, .rebuild:
             let effort = target.comeback == .rebuild ? 1 : 0
             switch idleDays {
