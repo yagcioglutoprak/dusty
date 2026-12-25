@@ -28,34 +28,15 @@ final class ScanCancellationTests: XCTestCase {
         return cacheRoot
     }
 
-    /// Runs `body` inside a task that is guaranteed to be cancelled before the work starts.
-    ///
-    /// Suspends on a real cancellation handler rather than spinning on
-    /// `Task.yield()`. The spin form livelocks under a cooperative executor:
-    /// when the executor is contended (CI macOS runners under load), the
-    /// yielding task gets rescheduled without the cancel signal ever being
-    /// delivered, so `Task.isCancelled` is never observed and the test hangs.
-    /// `withTaskCancellationHandler` resumes the boxed continuation exactly
-    /// once when cancellation lands, deterministically, with no polling.
-    private func runCancelled<T: Sendable>(_ body: @Sendable @escaping () -> T) async -> T {
-        let gate = CancellationGate()
-        let task = Task { () -> T in
-            await gate.waitForCancellation()
-            return body()
-        }
-        task.cancel()
-        return await task.value
-    }
-
     func testCancelledDirectoryWalkBailsAtFirstEntry() async throws {
         let cacheRoot = try makePopulatedCacheRoot(files: 50)
-        let calculator = SizeCalculator(fileManager: fileManager)
+        let calculator = SizeCalculator()
 
-        let fullSize = calculator.directoryAllocatedSize(at: cacheRoot)
-        XCTAssertGreaterThan(fullSize, 0, "Precondition: the tree has real size")
+        let full = calculator.measure([cacheRoot.path])[0]
+        XCTAssertGreaterThan(full.reclaimableBytes, 0, "Precondition: the tree has real size")
 
-        let cancelledSize = await runCancelled { calculator.directoryAllocatedSize(at: cacheRoot) }
-        XCTAssertEqual(cancelledSize, 0, "A cancelled walk must stop before summing anything")
+        let cancelled = calculator.measure([cacheRoot.path], isCancelled: { true })[0]
+        XCTAssertEqual(cancelled.reclaimableBytes, 0, "A cancelled walk must stop before summing anything")
     }
 
     func testCancelledScanReturnsNoPaths() async throws {
@@ -69,10 +50,11 @@ final class ScanCancellationTests: XCTestCase {
         let engine = CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
             deletionLog: InMemoryDeletionLogStore(),
-            homeDirectory: tempHome
+            homeDirectory: tempHome,
+            usage: { .none }
         )
 
         let gate = CancellationGate()
@@ -93,13 +75,13 @@ final class ScanCancellationTests: XCTestCase {
     func testCancelledWalkNeverPoisonsTheSizeCache() async throws {
         let cacheRoot = try makePopulatedCacheRoot(files: 50)
         let cache = SizeCache()
-        let calculator = SizeCalculator(fileManager: fileManager, cache: cache)
+        let calculator = SizeCalculator(cache: cache)
 
-        _ = await runCancelled { calculator.allocatedSize(at: cacheRoot.path, policy: .cached) }
+        _ = calculator.measure([cacheRoot.path], policy: .cached, isCancelled: { true })
 
         // A later cached read must re-walk and return the real size, not a cancelled partial.
-        let size = calculator.allocatedSize(at: cacheRoot.path, policy: .cached)
-        let fresh = calculator.allocatedSize(at: cacheRoot.path, policy: .fresh)
+        let size = calculator.reclaimableSize(at: cacheRoot.path, policy: .cached)
+        let fresh = calculator.reclaimableSize(at: cacheRoot.path, policy: .fresh)
         XCTAssertEqual(size, fresh, "Cancelled partial totals must never be served from the cache")
         XCTAssertGreaterThan(size, 0)
     }

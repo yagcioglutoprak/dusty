@@ -30,24 +30,16 @@ final class SelectionLogicTests: XCTestCase {
         XCTAssertEqual(level.selectedBytes, 0)
     }
 
-    func testEffectiveMoveToTrashOnlyForNonSafeLevels() {
-        var options = CleanerOptions(moveToTrash: true, cleanupLevel: .safe)
-        XCTAssertFalse(options.effectiveMoveToTrash)
-        options.cleanupLevel = .developer
-        XCTAssertTrue(options.effectiveMoveToTrash)
-        options.cleanupLevel = .deep
-        XCTAssertTrue(options.effectiveMoveToTrash)
-    }
-
-    func testTrashForUndoAppliesAtEveryLevel() {
-        var options = CleanerOptions(cleanupLevel: .safe, trashForUndo: true)
-        XCTAssertTrue(options.effectiveMoveToTrash)
-        options.cleanupLevel = .developer
-        XCTAssertTrue(options.effectiveMoveToTrash)
-        options.cleanupLevel = .deep
-        XCTAssertTrue(options.effectiveMoveToTrash)
-        options.trashForUndo = false
-        XCTAssertFalse(options.effectiveMoveToTrash, "Without the undo window or the Trash preference, deletes are permanent")
+    func testAnItemInUseIsNeverPartOfAClean() {
+        let target = CleanupTarget(id: "t", displayName: "T", level: .safe, pathTemplates: ["~/Library/Caches"], category: "C")
+        let result = TargetScanResult(target: target, resolvedPaths: [
+            ResolvedPath(path: "/x", displayName: "x", targetID: "t", estimatedBytes: 50, inUseBy: "Spotify"),
+            ResolvedPath(path: "/y", displayName: "y", targetID: "t", estimatedBytes: 20),
+        ])
+        let level = LevelScanResult(level: .safe, targetResults: [result])
+        XCTAssertEqual(level.selectedPaths.map(\.path), ["/y"])
+        XCTAssertEqual(level.selectedBytes, 20)
+        XCTAssertEqual(level.runningAppsToQuit, ["Spotify"])
     }
 }
 

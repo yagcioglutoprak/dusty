@@ -9,7 +9,7 @@ public enum SizeCachePolicy: Sendable {
     case cached
 }
 
-/// Thread-safe cache of directory allocated sizes, keyed on path.
+/// Thread-safe cache of measured sizes, keyed on path.
 ///
 /// A cached entry is valid for a `.cached` read only while the directory's
 /// modification date is unchanged AND the entry is younger than `ttl`. The TTL
@@ -19,7 +19,7 @@ public enum SizeCachePolicy: Sendable {
 /// `@unchecked Sendable`: all mutable state is guarded by `lock`.
 public final class SizeCache: @unchecked Sendable {
     private struct Entry {
-        let size: Int64
+        let measure: TreeMeasure
         let mtime: Date
         let recordedAt: Date
     }
@@ -34,20 +34,20 @@ public final class SizeCache: @unchecked Sendable {
         self.now = now
     }
 
-    /// The cached size, if an entry exists, its mtime matches, and it is within the TTL.
-    func validSize(for path: String, currentMtime: Date?) -> Int64? {
+    /// The cached measure, if an entry exists, its mtime matches, and it is within the TTL.
+    func validMeasure(for path: String, currentMtime: Date?) -> TreeMeasure? {
         guard let currentMtime else { return nil }
         lock.lock(); defer { lock.unlock() }
         guard let entry = store[path],
               entry.mtime == currentMtime,
               now().timeIntervalSince(entry.recordedAt) < ttl else { return nil }
-        return entry.size
+        return entry.measure
     }
 
-    func record(_ size: Int64, for path: String, mtime: Date?) {
+    func record(_ measure: TreeMeasure, for path: String, mtime: Date?) {
         guard let mtime else { return }
         lock.lock(); defer { lock.unlock() }
-        store[path] = Entry(size: size, mtime: mtime, recordedAt: now())
+        store[path] = Entry(measure: measure, mtime: mtime, recordedAt: now())
     }
 
     public func clear() {

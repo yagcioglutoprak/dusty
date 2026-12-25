@@ -1,83 +1,131 @@
-/* Cleanup levels */
-"level.safe.title" = "Niveau 1 : Sûr";
-"level.developer.title" = "Niveau 2 : Développeur";
-"level.deep.title" = "Niveau 3 : Profond";
-"level.safe.subtitle" = "Caches utilisateur, journaux, corbeille : aucun impact";
-"level.developer.subtitle" = "DerivedData, simulateurs, caches : recompilation possible";
-"level.deep.subtitle" = "Installeurs, archives Xcode, vieux journaux : choix manuel";
-
-/* Level 1 targets */
-"target.user-caches" = "Caches utilisateur";
+/* What each kind of item is called, and one sentence for somebody who has never heard of it */
+"target.user-caches" = "Caches des apps";
+"about.user-caches" = "Des fichiers que les apps gardent pour s'ouvrir plus vite. Chaque app les recrée toute seule.";
+"target.desktop-app-caches" = "Caches des apps de bureau";
+"about.desktop-app-caches" = "Pareil pour Slack, VS Code et les autres apps basées sur Chromium. Messages et réglages restent.";
 "target.user-logs" = "Journaux des apps";
-"target.empty-trash" = "Vider la corbeille";
+"about.user-logs" = "Des notes que les apps écrivent sur leur travail. Utiles seulement pour signaler un problème.";
+"target.empty-trash" = "Corbeille";
+"about.empty-trash" = "Ce que vous avez jeté. Seuls les éléments de plus de 30 jours sont cochés, et c'est définitif.";
 "target.safari-cache" = "Cache Safari";
+"about.safari-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.chrome-cache" = "Cache Chrome";
+"about.chrome-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.brave-cache" = "Cache Brave";
+"about.brave-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
+"target.vivaldi-cache" = "Cache Vivaldi";
+"about.vivaldi-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.arc-cache" = "Cache Arc";
+"about.arc-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.firefox-cache" = "Cache Firefox";
+"about.firefox-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
 "target.edge-cache" = "Cache Edge";
-"target.discord-cache" = "Cache Discord";
-"target.spotify-cache" = "Cache Spotify";
-"target.vscode-cache" = "Cache VS Code";
-"target.slack-cache" = "Cache Slack";
-"target.cursor-cache" = "Cache Cursor";
-"target.signal-cache" = "Cache Signal";
-"target.obsidian-cache" = "Cache Obsidian";
-"target.notion-cache" = "Cache Notion";
+"about.edge-cache" = "Des copies de pages web et d'images. Vous restez connecté ; l'historique et les mots de passe ne sont pas touchés.";
+"target.spotify-cache" = "Données hors ligne de Spotify";
+"about.spotify-cache" = "Contient les titres enregistrés pour l'écoute hors ligne. Spotify devra les télécharger à nouveau.";
 "target.teams-cache" = "Cache Microsoft Teams";
+"about.teams-cache" = "Des fichiers que Teams garde pour s'ouvrir plus vite. Conversations et fichiers restent.";
 "target.zoom-updates" = "Installeurs de mise à jour Zoom";
+"about.zoom-updates" = "Les installeurs de mises à jour Zoom déjà installées.";
 "target.telegram-media-cache" = "Cache multimédia Telegram";
-
-/* Level 2 targets */
+"about.telegram-media-cache" = "Les photos et vidéos de vos conversations. Telegram les retélécharge quand vous les ouvrez.";
 "target.xcode-derived-data" = "DerivedData Xcode";
-"target.xcode-device-support" = "Anciens DeviceSupport iOS";
-"target.core-simulator-caches" = "Caches CoreSimulator";
+"about.xcode-derived-data" = "Ce que Xcode a compilé pour vos projets. La prochaine compilation de chacun sera plus longue.";
+"target.xcode-previews" = "Aperçus SwiftUI de Xcode";
+"about.xcode-previews" = "Des simulateurs que Xcode crée pour les aperçus. Il les recrée.";
+"target.xcode-device-support" = "Anciens fichiers de prise en charge";
+"about.xcode-device-support" = "Des fichiers de débogage pour des versions que vos appareils n'utilisent plus. La plus récente de chaque appareil reste.";
+"target.core-simulator-caches" = "Caches du simulateur";
+"about.core-simulator-caches" = "Des fichiers qui aident les simulateurs à démarrer plus vite.";
 "target.simulator-unavailable" = "Simulateurs indisponibles";
+"about.simulator-unavailable" = "Des simulateurs pour des versions d'iOS que ce Xcode ne peut plus lancer.";
 "target.npm-cache" = "Cache npm";
+"about.npm-cache" = "Des paquets déjà téléchargés par npm. Ils reviennent quand un projet en a besoin.";
 "target.yarn-cache" = "Cache Yarn";
+"about.yarn-cache" = "Des paquets déjà téléchargés par Yarn. Ils reviennent quand un projet en a besoin.";
 "target.pnpm-cache" = "Store pnpm";
+"about.pnpm-cache" = "Des paquets que pnpm télécharge une fois et partage avec vos projets. Les projets installés continuent de fonctionner.";
 "target.pip-cache" = "Cache pip";
-"target.gradle-cache" = "Cache Gradle";
-"target.cocoapods-cache" = "Cache CocoaPods";
-"target.swiftpm-cache" = "Cache SwiftPM";
-"target.cargo-cache" = "Cache du registre Cargo";
-"target.go-cache" = "Caches de build et de modules Go";
-"target.homebrew-cache" = "Téléchargements Homebrew";
-"target.composer-cache" = "Cache Composer";
+"about.pip-cache" = "Des paquets déjà téléchargés par pip. Ils reviennent quand un projet en a besoin.";
 "target.uv-cache" = "Cache uv";
+"about.uv-cache" = "Des paquets que uv télécharge une fois et partage avec vos projets. Les projets installés continuent de fonctionner.";
+"target.gradle-cache" = "Cache Gradle";
+"about.gradle-cache" = "Des paquets déjà téléchargés par Gradle. Ils reviennent quand un projet en a besoin.";
+"target.cocoapods-cache" = "Cache CocoaPods";
+"about.cocoapods-cache" = "Des paquets déjà téléchargés par CocoaPods. Ils reviennent quand un projet en a besoin.";
+"target.swiftpm-cache" = "Cache SwiftPM";
+"about.swiftpm-cache" = "Des paquets déjà téléchargés par Swift Package Manager. Ils reviennent quand un projet en a besoin.";
+"target.cargo-cache" = "Cache Cargo";
+"about.cargo-cache" = "Des paquets déjà téléchargés par Cargo. Ils reviennent quand un projet en a besoin.";
+"target.go-cache" = "Caches de build et de modules Go";
+"about.go-cache" = "Des éléments déjà compilés par Go et des modules téléchargés. La prochaine compilation sera plus longue.";
+"target.homebrew-cache" = "Téléchargements Homebrew";
+"about.homebrew-cache" = "Les installeurs de ce que Homebrew a déjà installé. Les programmes restent.";
+"target.composer-cache" = "Cache Composer";
+"about.composer-cache" = "Des paquets déjà téléchargés par Composer. Ils reviennent quand un projet en a besoin.";
 "target.bun-cache" = "Cache d'installation Bun";
-"target.dart-pub-cache" = "Cache pub Dart et Flutter";
+"about.bun-cache" = "Des paquets que Bun télécharge une fois et partage avec vos projets. Les projets installés continuent de fonctionner.";
+"target.dart-pub-cache" = "Paquets Dart et Flutter";
+"about.dart-pub-cache" = "Des paquets déjà téléchargés par Dart. Ils reviennent quand un projet en a besoin.";
 "target.deno-cache" = "Cache Deno";
-"target.cypress-cache" = "Cache des binaires Cypress";
-"target.xdg-cache" = "Caches des outils de dev (~/.cache)";
+"about.deno-cache" = "Des paquets déjà téléchargés par Deno. Ils reviennent quand un projet en a besoin.";
+"target.test-browsers" = "Navigateurs de test";
+"about.test-browsers" = "Des navigateurs que Playwright, Puppeteer et Cypress téléchargent pour les tests. Le vôtre n'est pas touché.";
+"target.electron-build-cache" = "Téléchargements Electron";
+"about.electron-build-cache" = "Des fichiers pour créer des apps de bureau avec Electron. La prochaine compilation les retélécharge.";
+"target.compiler-cache" = "ccache";
+"about.compiler-cache" = "Du code C et C++ déjà compilé. La prochaine compilation sera plus longue.";
+"target.lima-downloads" = "Téléchargements Lima et Colima";
+"about.lima-downloads" = "Des images système pour de nouvelles machines virtuelles. Les vôtres restent.";
+"target.xdg-cache" = "Caches des outils en ligne de commande";
+"about.xdg-cache" = "Le dossier ~/.cache, partagé par les outils en ligne de commande. Les modèles d'IA restent.";
+"target.maven-wrapper" = "Versions de Maven";
+"about.maven-wrapper" = "Des copies de Maven que des projets ont téléchargées pour eux-mêmes.";
 "target.maven-repository" = "Dépôt local Maven";
+"about.maven-repository" = "Des paquets pour projets Java. Il peut aussi contenir vos propres builds, impossibles à retélécharger.";
+"target.kotlin-native" = "Outils Kotlin/Native";
+"about.kotlin-native" = "Des compilateurs que Kotlin télécharge pour iPhone et Mac.";
+"target.android-studio-cache" = "Caches Android Studio";
+"about.android-studio-cache" = "Des index et des éléments de build. Android Studio met quelques minutes à les refaire.";
 "target.jetbrains-cache" = "Caches des IDE JetBrains";
+"about.jetbrains-cache" = "Les index de vos projets. Le prochain démarrage de l'IDE sera plus long.";
 "target.unity-cache" = "Cache des assets Unity";
-"target.docker-prune" = "Nettoyage système Docker";
-
-/* Level 3 targets */
-"target.downloads-installers" = "Anciens installeurs (.dmg / .pkg)";
+"about.unity-cache" = "Des paquets et assets téléchargés par Unity. Vos projets restent.";
+"target.docker-prune" = "Données Docker inutilisées";
+"about.docker-prune" = "Les images inutilisées, le cache de build et les conteneurs arrêtés. Les volumes, avec les bases de données, restent.";
+"target.downloads-installers" = "Anciens installeurs dans Téléchargements";
+"about.downloads-installers" = "Des installeurs arrivés dans votre dossier Téléchargements il y a plus de 30 jours.";
+"target.ios-firmware" = "Mises à jour iPhone et iPad";
+"about.ios-firmware" = "Des fichiers système que votre Mac a téléchargés pour mettre à jour un iPhone ou un iPad.";
 "target.xcode-archives" = "Archives Xcode";
-"target.old-simulators" = "Simulateurs inutilisés";
-"target.diagnostic-logs" = "Journaux de diagnostic et système";
+"about.xcode-archives" = "Vos builds pour l'App Store. Ils servent à lire les rapports de plantage de ces versions.";
+"target.old-simulators" = "Simulateurs";
+"about.old-simulators" = "Des appareils simulés, avec les apps et les données qu'ils contiennent.";
+"target.diagnostic-logs" = "Rapports de plantage";
+"about.diagnostic-logs" = "Des rapports d'apps qui ont planté, plus anciens que l'âge choisi.";
 "target.ollama-models" = "Modèles Ollama";
-"target.ai-model-caches" = "Caches de modèles d'IA";
-"target.stale-project-artifacts" = "Artefacts de projets abandonnés";
+"about.ollama-models" = "Des modèles téléchargés avec Ollama. Chacun pèse plusieurs gigaoctets à retélécharger.";
+"target.ai-model-caches" = "Modèles d'IA";
+"about.ai-model-caches" = "Des modèles de Hugging Face, LM Studio, llama.cpp et d'autres. Jetons et conversations restent.";
+"target.chrome-ai-model" = "Modèle d'IA intégré à Chrome";
+"about.chrome-ai-model" = "Le modèle de l'aide à l'écriture de Chrome. Chrome peut le retélécharger.";
+"target.stale-project-artifacts" = "Dossiers de build d'anciens projets";
+"about.stale-project-artifacts" = "node_modules, environnements virtuels et fichiers compilés de projets intouchés depuis 30 jours. Votre code reste.";
 "target.time-machine-snapshots" = "Instantanés locaux Time Machine";
+"about.time-machine-snapshots" = "Des sauvegardes que macOS garde sur ce disque. Il les supprime lui-même quand la place manque.";
 
-/* Scan output */
-"docker.prune.item" = "Toutes les images inutilisées, le cache de build et les conteneurs arrêtés";
-"error.dockerNotInstalled" = "Docker n'est pas installé";
-
-/* Advisories */
+/* Everything else */
+"level.safe.title" = "Sans risque";
+"level.developer.title" = "Fichiers de développement";
+"level.deep.title" = "À vous de choisir";
+"level.safe.subtitle" = "Vos apps recréent tout cela toutes seules.";
+"level.developer.subtitle" = "Retéléchargé ou recompilé quand vous en avez besoin.";
+"level.deep.subtitle" = "De gros éléments que vous seul pouvez juger. Rien n'est coché.";
+"docker.prune.item" = "Images inutilisées, cache de build et conteneurs arrêtés";
+"skip.inUse" = "utilisé par %@";
 "advisory.orphan.title" = "%@ : données restantes";
-"advisory.orphan.detail" = "%1$@ ne semble plus installé, mais %2$@ de ses données occupent toujours le disque.";
-"advisory.tool.jetbrains" = "un IDE JetBrains";
-"advisory.stale.detail" = "Rien n'a écrit dans ce cache depuis le %1$@. Ces %2$@ ne se régénéreront que si quelque chose en a besoin.";
-
-/* Compact free-space label for the menu bar */
+"advisory.orphan.detail" = "%1$@ ne semble plus installé, mais %2$@ de ses données sont encore là.";
+"advisory.tool.jetbrains" = "Un IDE JetBrains";
+"advisory.stale.detail" = "Rien n'y a été écrit depuis le %1$@. Il occupe %2$@.";
 "format.gbFree" = "%.0f Go libres";
 "format.mbFree" = "%.0f Mo libres";
-
-/* Simulator scan */
-"simctl.unavailable.none" = "Simulateurs indisponibles (aucun trouvé)";

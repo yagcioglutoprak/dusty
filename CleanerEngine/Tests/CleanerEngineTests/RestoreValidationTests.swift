@@ -33,10 +33,11 @@ final class RestoreValidationTests: XCTestCase {
         return CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
             deletionLog: InMemoryDeletionLogStore(),
-            homeDirectory: tempHome
+            homeDirectory: tempHome,
+            usage: { .none }
         )
     }
 
@@ -90,7 +91,7 @@ final class RestoreValidationTests: XCTestCase {
         let result = makeEngine().restore([entry])
 
         XCTAssertEqual(result.restoredCount, 0)
-        XCTAssertEqual(result.failures.first?.reason, "No cleanup target recorded for this entry")
+        XCTAssertEqual(result.failures.count, 1)
         XCTAssertTrue(fileManager.fileExists(atPath: trashed.path))
     }
 
@@ -132,7 +133,7 @@ final class RestoreValidationTests: XCTestCase {
         let result = await makeEngine().delete(
             paths: [resolved],
             targets: [cacheTarget],
-            options: CleanerOptions(cleanupLevel: .safe)
+            options: CleanerOptions()
         )
 
         XCTAssertEqual(result.entries.first?.targetID, cacheTarget.id)

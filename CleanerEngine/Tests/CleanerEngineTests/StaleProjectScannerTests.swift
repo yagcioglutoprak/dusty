@@ -131,6 +131,64 @@ final class StaleProjectScannerTests: XCTestCase {
         XCTAssertEqual(scan().map(\.path), [artifact.path])
     }
 
+    func testAnEditDeepInTheSourcesKeepsTheProject() throws {
+        // Dusty 2 looked two folders deep and offered the build folders of projects
+        // somebody was editing at depth three.
+        let artifact = try makeProject("deep-app", ageDays: 90)
+        let project = artifact.deletingLastPathComponent()
+        let source = project.appendingPathComponent("src/features/login/form.ts")
+        try fileManager.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+        fileManager.createFile(atPath: source.path, contents: Data("edit".utf8))
+        let old = now.addingTimeInterval(-90 * day)
+        for folder in ["src/features/login", "src/features", "src", ""] {
+            try fileManager.setAttributes([.modificationDate: old],
+                                          ofItemAtPath: project.appendingPathComponent(folder).path)
+        }
+        XCTAssertTrue(scan().isEmpty)
+        try fileManager.setAttributes([.modificationDate: old], ofItemAtPath: source.path)
+        XCTAssertEqual(scan().map(\.path), [artifact.path])
+    }
+
+    func testTheSameFolderUnderTwoNamesIsListedOnce() throws {
+        try makeProject("old-app", ageDays: 90)
+        let other = projectsRoot.path.replacingOccurrences(of: "/Developer", with: "/developer")
+        try XCTSkipUnless(fileManager.fileExists(atPath: other), "This volume tells upper case from lower case")
+        let found = StaleProjectScanner.staleArtifacts(
+            scanRoots: [projectsRoot.path, other], fileManager: fileManager, now: now)
+        XCTAssertEqual(found.count, 1)
+    }
+
+    func testPackagesOfAMonorepoAreFoundAndShareItsActivity() throws {
+        let root = projectsRoot.appendingPathComponent("mono")
+        for folder in ["node_modules", "packages/web/node_modules", "packages/api/.venv"] {
+            try fileManager.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        for file in ["package.json", "packages/web/package.json", "packages/api/pyproject.toml",
+                     "packages/api/.venv/pyvenv.cfg"] {
+            fileManager.createFile(atPath: root.appendingPathComponent(file).path, contents: Data())
+        }
+        func ageEverything() throws {
+            let entries = fileManager.enumerator(atPath: root.path)?.allObjects as? [String] ?? []
+            for entry in entries + [""] {
+                try fileManager.setAttributes([.modificationDate: now.addingTimeInterval(-90 * day)],
+                                              ofItemAtPath: root.appendingPathComponent(entry).path)
+            }
+        }
+        try ageEverything()
+        XCTAssertEqual(scan().map(\.projectName), ["mono", "mono/packages/api", "mono/packages/web"])
+
+        fileManager.createFile(atPath: root.appendingPathComponent("packages/api/main.py").path, contents: Data())
+        XCTAssertTrue(scan().isEmpty, "Work on one package keeps them all")
+    }
+
+    func testAFolderNamedVenvHasToBeOne() throws {
+        let artifact = try makeProject("python-app", marker: "requirements.txt", artifact: "venv", ageDays: 90)
+        XCTAssertTrue(scan().isEmpty, "No pyvenv.cfg: somebody's own folder")
+        fileManager.createFile(atPath: artifact.appendingPathComponent("pyvenv.cfg").path, contents: Data())
+        try fileManager.setAttributes([.modificationDate: now.addingTimeInterval(-90 * day)], ofItemAtPath: artifact.path)
+        XCTAssertEqual(scan().map(\.path), [artifact.path])
+    }
+
     // MARK: - Registry and validation wiring
 
     private var target: CleanupTarget {
@@ -161,12 +219,12 @@ final class StaleProjectScannerTests: XCTestCase {
         )
         let roots = validator.resolveAllowlistedPaths(for: target)
         XCTAssertEqual(roots, [artifact.path], "The validator resolves exactly the stale artifacts")
-        XCTAssertNil(validator.validateDeletionPath(artifact.path, for: target, allowlistedRoots: roots).error)
+        XCTAssertNil(validator.validateDeletionPath(artifact.path, for: target).error)
         // The project itself, its sources, and anything else must be refused.
         let project = artifact.deletingLastPathComponent()
-        XCTAssertNotNil(validator.validateDeletionPath(project.path, for: target, allowlistedRoots: roots).error)
+        XCTAssertNotNil(validator.validateDeletionPath(project.path, for: target).error)
         XCTAssertNotNil(validator.validateDeletionPath(
-            project.appendingPathComponent("package.json").path, for: target, allowlistedRoots: roots).error)
+            project.appendingPathComponent("package.json").path, for: target).error)
     }
 
     func testProjectTouchedBetweenScanAndDeleteIsRefusedAtDeleteTime() throws {
@@ -199,10 +257,11 @@ final class StaleProjectScannerTests: XCTestCase {
         let engine = CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
             deletionLog: InMemoryDeletionLogStore(),
-            homeDirectory: tempHome
+            homeDirectory: tempHome,
+            usage: { .none }
         )
         let result = await engine.scanTarget(target, options: CleanerOptions())
         XCTAssertEqual(result.resolvedPaths.count, 1)

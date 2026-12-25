@@ -33,19 +33,32 @@ final class BrowserCacheTargetTests: XCTestCase {
             XCTAssertEqual(t.level, .safe, "\(id) must be a Safe target")
             XCTAssertEqual(t.category, "Browser")
             XCTAssertTrue(t.deletesContentsNotDirectory, "\(id) clears cache contents, keeps the dir")
-            XCTAssertTrue(t.regenerates, "\(id) regenerates")
+            XCTAssertEqual(t.comeback, .byItself, "\(id) fills again")
             XCTAssertNotNil(t.requiresAppClosed, "\(id) must be gated on the app being closed")
             XCTAssertNotNil(t.requiresAppBundleID, "\(id) must carry a bundle id for running-app detection")
             XCTAssertTrue(CleanupTargetRegistry.level1.contains { $0.id == id }, "\(id) must be registered in level1")
         }
     }
 
+    func testEveryChromeProfileIsCovered() throws {
+        let chrome = "Library/Application Support/Google/Chrome"
+        for profile in ["Default", "Profile 1", "Profile 7"] {
+            try fileManager.createDirectory(
+                at: tempHome.appendingPathComponent("\(chrome)/\(profile)/Service Worker/CacheStorage"),
+                withIntermediateDirectories: true)
+        }
+        let t = target("chrome-cache")
+        let roots = validator(for: t).resolveAllowlistedPaths(for: t)
+        XCTAssertEqual(roots.filter { $0.hasSuffix("CacheStorage") }.count, 3)
+        XCTAssertNotNil(validator(for: t).validateDeletionPath(
+            tempHome.appendingPathComponent("\(chrome)/Profile 1/History").path, for: t).error)
+    }
+
     func testCacheRootsAndChildrenValidate() throws {
         for id in ["firefox-cache", "edge-cache"] {
             let t = target(id)
             let v = validator(for: t)
-            for template in t.pathTemplates {
-                let root = v.expandPath(template)
+            for root in v.resolveAllowlistedPaths(for: t) {
                 XCTAssertNil(v.validateDeletionPath(root, for: t).error, "\(id) root \(root) must validate")
                 let child = (root as NSString).appendingPathComponent("profile.default/cache2")
                 XCTAssertNil(v.validateDeletionPath(child, for: t).error, "\(id) child \(child) must validate")

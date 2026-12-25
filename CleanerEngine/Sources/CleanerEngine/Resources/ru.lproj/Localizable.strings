@@ -1,83 +1,131 @@
-/* Cleanup levels */
-"level.safe.title" = "Уровень 1: Безопасный";
-"level.developer.title" = "Уровень 2: Разработка";
-"level.deep.title" = "Уровень 3: Глубокий";
-"level.safe.subtitle" = "Кэши пользователя, журналы, корзина: без последствий";
-"level.developer.subtitle" = "DerivedData, симуляторы, кэши пакетов: возможна пересборка";
-"level.deep.subtitle" = "Установщики, архивы Xcode, старые журналы: выбор вручную";
-
-/* Level 1 targets */
-"target.user-caches" = "Пользовательские кэши";
+/* What each kind of item is called, and one sentence for somebody who has never heard of it */
+"target.user-caches" = "Кэши приложений";
+"about.user-caches" = "Файлы, с которыми приложения открываются быстрее. Каждое создаст их снова само.";
+"target.desktop-app-caches" = "Кэши настольных приложений";
+"about.desktop-app-caches" = "То же для Slack, VS Code и других приложений на Chromium. Сообщения и настройки останутся.";
 "target.user-logs" = "Журналы приложений";
-"target.empty-trash" = "Очистить корзину";
+"about.user-logs" = "Записи приложений о своей работе. Нужны, только если вы сообщаете об ошибке.";
+"target.empty-trash" = "Корзина";
+"about.empty-trash" = "То, что вы выбросили. Отмечено только то, чему больше 30 дней. Отменить это нельзя.";
 "target.safari-cache" = "Кэш Safari";
+"about.safari-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
 "target.chrome-cache" = "Кэш Chrome";
+"about.chrome-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
 "target.brave-cache" = "Кэш Brave";
+"about.brave-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
+"target.vivaldi-cache" = "Кэш Vivaldi";
+"about.vivaldi-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
 "target.arc-cache" = "Кэш Arc";
+"about.arc-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
 "target.firefox-cache" = "Кэш Firefox";
+"about.firefox-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
 "target.edge-cache" = "Кэш Edge";
-"target.discord-cache" = "Кэш Discord";
-"target.spotify-cache" = "Кэш Spotify";
-"target.vscode-cache" = "Кэш VS Code";
-"target.slack-cache" = "Кэш Slack";
-"target.cursor-cache" = "Кэш Cursor";
-"target.signal-cache" = "Кэш Signal";
-"target.obsidian-cache" = "Кэш Obsidian";
-"target.notion-cache" = "Кэш Notion";
+"about.edge-cache" = "Копии веб-страниц и картинок. Вы останетесь в аккаунтах, история и пароли не затрагиваются.";
+"target.spotify-cache" = "Офлайн-данные Spotify";
+"about.spotify-cache" = "Включает песни, сохранённые для прослушивания офлайн. Spotify придётся скачать их снова.";
 "target.teams-cache" = "Кэш Microsoft Teams";
+"about.teams-cache" = "Файлы, с которыми Teams открывается быстрее. Чаты и файлы останутся.";
 "target.zoom-updates" = "Установщики обновлений Zoom";
+"about.zoom-updates" = "Установщики обновлений Zoom, которые уже установлены.";
 "target.telegram-media-cache" = "Кэш медиафайлов Telegram";
-
-/* Level 2 targets */
+"about.telegram-media-cache" = "Фото и видео из ваших чатов. Telegram скачает их снова, когда вы их откроете.";
 "target.xcode-derived-data" = "DerivedData Xcode";
-"target.xcode-device-support" = "Старые DeviceSupport iOS";
-"target.core-simulator-caches" = "Кэши CoreSimulator";
+"about.xcode-derived-data" = "То, что Xcode собрал из ваших проектов. Следующая сборка каждого займёт больше времени.";
+"target.xcode-previews" = "Предпросмотры SwiftUI в Xcode";
+"about.xcode-previews" = "Симуляторы, которые Xcode создаёт для предпросмотра. Он создаст их снова.";
+"target.xcode-device-support" = "Старые файлы поддержки устройств";
+"about.xcode-device-support" = "Файлы для отладки на версиях системы, которых на ваших устройствах уже нет. Новейшая для каждого останется.";
+"target.core-simulator-caches" = "Кэши симулятора";
+"about.core-simulator-caches" = "Файлы, с которыми симуляторы запускаются быстрее.";
 "target.simulator-unavailable" = "Недоступные симуляторы";
+"about.simulator-unavailable" = "Симуляторы для версий iOS, которые этот Xcode уже не запускает.";
 "target.npm-cache" = "Кэш npm";
+"about.npm-cache" = "Пакеты, которые npm уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.yarn-cache" = "Кэш Yarn";
+"about.yarn-cache" = "Пакеты, которые Yarn уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.pnpm-cache" = "Хранилище pnpm";
+"about.pnpm-cache" = "Пакеты, которые pnpm скачивает один раз и делит между проектами. Установленные проекты продолжат работать.";
 "target.pip-cache" = "Кэш pip";
-"target.gradle-cache" = "Кэш Gradle";
-"target.cocoapods-cache" = "Кэш CocoaPods";
-"target.swiftpm-cache" = "Кэш SwiftPM";
-"target.cargo-cache" = "Кэш реестра Cargo";
-"target.go-cache" = "Кэши сборки и модулей Go";
-"target.homebrew-cache" = "Загрузки Homebrew";
-"target.composer-cache" = "Кэш Composer";
+"about.pip-cache" = "Пакеты, которые pip уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.uv-cache" = "Кэш uv";
+"about.uv-cache" = "Пакеты, которые uv скачивает один раз и делит между проектами. Установленные проекты продолжат работать.";
+"target.gradle-cache" = "Кэш Gradle";
+"about.gradle-cache" = "Пакеты, которые Gradle уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
+"target.cocoapods-cache" = "Кэш CocoaPods";
+"about.cocoapods-cache" = "Пакеты, которые CocoaPods уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
+"target.swiftpm-cache" = "Кэш SwiftPM";
+"about.swiftpm-cache" = "Пакеты, которые Swift Package Manager уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
+"target.cargo-cache" = "Кэш Cargo";
+"about.cargo-cache" = "Пакеты, которые Cargo уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
+"target.go-cache" = "Кэши сборки и модулей Go";
+"about.go-cache" = "То, что Go уже собрал, и скачанные модули. Следующая сборка займёт больше времени.";
+"target.homebrew-cache" = "Загрузки Homebrew";
+"about.homebrew-cache" = "Установщики того, что Homebrew уже установил. Сами программы останутся.";
+"target.composer-cache" = "Кэш Composer";
+"about.composer-cache" = "Пакеты, которые Composer уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.bun-cache" = "Кэш установки Bun";
-"target.dart-pub-cache" = "Кэш pub для Dart и Flutter";
+"about.bun-cache" = "Пакеты, которые Bun скачивает один раз и делит между проектами. Установленные проекты продолжат работать.";
+"target.dart-pub-cache" = "Пакеты Dart и Flutter";
+"about.dart-pub-cache" = "Пакеты, которые Dart уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
 "target.deno-cache" = "Кэш Deno";
-"target.cypress-cache" = "Кэш бинарников Cypress";
-"target.xdg-cache" = "Кэши инструментов разработки (~/.cache)";
+"about.deno-cache" = "Пакеты, которые Deno уже скачал. Он загрузит их снова, когда они понадобятся проекту.";
+"target.test-browsers" = "Браузеры для тестов";
+"about.test-browsers" = "Браузеры, которые Playwright, Puppeteer и Cypress скачивают для тестов. Ваш браузер не затрагивается.";
+"target.electron-build-cache" = "Загрузки Electron";
+"about.electron-build-cache" = "Файлы для сборки приложений на Electron. Следующая сборка скачает их снова.";
+"target.compiler-cache" = "ccache";
+"about.compiler-cache" = "Уже скомпилированный код на C и C++. Следующая сборка займёт больше времени.";
+"target.lima-downloads" = "Загрузки Lima и Colima";
+"about.lima-downloads" = "Образы систем для новых виртуальных машин. Существующие машины останутся.";
+"target.xdg-cache" = "Кэши консольных инструментов";
+"about.xdg-cache" = "Папка ~/.cache, общая для консольных инструментов. ИИ-модели в ней останутся.";
+"target.maven-wrapper" = "Версии Maven";
+"about.maven-wrapper" = "Копии Maven, которые проекты скачали для себя.";
 "target.maven-repository" = "Локальный репозиторий Maven";
+"about.maven-repository" = "Пакеты для проектов на Java. Там могут быть и ваши сборки, которые неоткуда скачать снова.";
+"target.kotlin-native" = "Инструменты Kotlin/Native";
+"about.kotlin-native" = "Компиляторы, которые Kotlin скачивает для сборки под iPhone и Mac.";
+"target.android-studio-cache" = "Кэши Android Studio";
+"about.android-studio-cache" = "Индексы и части сборки. Android Studio создаст их снова за несколько минут.";
 "target.jetbrains-cache" = "Кэши сред разработки JetBrains";
+"about.jetbrains-cache" = "Индексы ваших проектов. Следующий запуск IDE займёт больше времени.";
 "target.unity-cache" = "Кэш ассетов Unity";
-"target.docker-prune" = "Системная очистка Docker";
-
-/* Level 3 targets */
-"target.downloads-installers" = "Старые установщики (.dmg / .pkg)";
+"about.unity-cache" = "Пакеты и ассеты, которые скачал Unity. Ваши проекты останутся.";
+"target.docker-prune" = "Неиспользуемые данные Docker";
+"about.docker-prune" = "Образы без контейнеров, кэш сборки и остановленные контейнеры. Тома с базами данных останутся.";
+"target.downloads-installers" = "Старые установщики в «Загрузках»";
+"about.downloads-installers" = "Установщики, которые лежат в «Загрузках» больше 30 дней.";
+"target.ios-firmware" = "Обновления ПО iPhone и iPad";
+"about.ios-firmware" = "Системные файлы, которые Mac скачал для обновления iPhone или iPad.";
 "target.xcode-archives" = "Архивы Xcode";
-"target.old-simulators" = "Неиспользуемые симуляторы";
-"target.diagnostic-logs" = "Журналы диагностики и системы";
+"about.xcode-archives" = "Сборки для App Store. Без них не прочитать отчёты о сбоях этих версий.";
+"target.old-simulators" = "Симуляторы";
+"about.old-simulators" = "Симулированные устройства вместе с приложениями и данными в них.";
+"target.diagnostic-logs" = "Отчёты о сбоях";
+"about.diagnostic-logs" = "Отчёты о сбоях приложений старше заданного возраста.";
 "target.ollama-models" = "Модели Ollama";
-"target.ai-model-caches" = "Кэши ИИ-моделей";
-"target.stale-project-artifacts" = "Артефакты заброшенных проектов";
+"about.ollama-models" = "Модели, скачанные через Ollama. Каждую придётся качать снова, это несколько гигабайт.";
+"target.ai-model-caches" = "ИИ-модели";
+"about.ai-model-caches" = "Модели Hugging Face, LM Studio, llama.cpp и других. Токены и чаты останутся.";
+"target.chrome-ai-model" = "Встроенная ИИ-модель Chrome";
+"about.chrome-ai-model" = "Модель для помощи с текстом в Chrome. Chrome может скачать её снова.";
+"target.stale-project-artifacts" = "Папки сборки старых проектов";
+"about.stale-project-artifacts" = "node_modules, виртуальные окружения и результаты сборки проектов, которые вы не трогали 30 дней. Код останется.";
 "target.time-machine-snapshots" = "Локальные снимки Time Machine";
+"about.time-machine-snapshots" = "Резервные копии, которые macOS хранит на этом диске. При нехватке места она удаляет их сама.";
 
-/* Scan output */
-"docker.prune.item" = "Все неиспользуемые образы, кэш сборки и остановленные контейнеры";
-"error.dockerNotInstalled" = "Docker не установлен";
-
-/* Advisories */
+/* Everything else */
+"level.safe.title" = "Можно чистить";
+"level.developer.title" = "Файлы разработчика";
+"level.deep.title" = "Решать вам";
+"level.safe.subtitle" = "Приложения создадут это снова сами.";
+"level.developer.subtitle" = "Скачается или соберётся снова, когда понадобится.";
+"level.deep.subtitle" = "Крупные вещи, о которых судить вам. Ничего не отмечено.";
+"docker.prune.item" = "Неиспользуемые образы, кэш сборки и остановленные контейнеры";
+"skip.inUse" = "используется: %@";
 "advisory.orphan.title" = "%@: остались данные";
-"advisory.orphan.detail" = "Похоже, %1$@ больше не установлен, но %2$@ его данных всё ещё занимают диск.";
+"advisory.orphan.detail" = "Похоже, %1$@ больше не установлен, но %2$@ его данных всё ещё здесь.";
 "advisory.tool.jetbrains" = "IDE JetBrains";
-"advisory.stale.detail" = "В этот кэш ничего не писали с %1$@. Эти %2$@ восстановятся, только если что-то их запросит.";
-
-/* Compact free-space label for the menu bar */
+"advisory.stale.detail" = "С %1$@ сюда ничего не записывали. Занимает %2$@.";
 "format.gbFree" = "%.0f ГБ свободно";
 "format.mbFree" = "%.0f МБ свободно";
-
-/* Simulator scan */
-"simctl.unavailable.none" = "Недоступные симуляторы (не найдено)";

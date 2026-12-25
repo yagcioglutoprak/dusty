@@ -1,81 +1,57 @@
 import Foundation
 
-/// `@unchecked Sendable`: the only stored reference is `FileManager`, used purely for
-/// delegate-free, concurrency-safe size queries, so sharing across tasks is safe.
-public struct SizeCalculator: @unchecked Sendable {
-    private let fileManager: FileManager
+/// Sizes for the engine: a `TreeMeasurer` with an optional cache in front of it.
+public struct SizeCalculator: Sendable {
     private let cache: SizeCache?
 
-    public init(fileManager: FileManager = .default, cache: SizeCache? = nil) {
-        self.fileManager = fileManager
+    public init(cache: SizeCache? = nil) {
         self.cache = cache
     }
 
-    /// Calculates on-disk allocated size using `totalFileAllocatedSizeKey`.
+    /// Measure many items at once, results in input order.
     ///
-    /// With `.cached` and a cache attached, an unchanged directory is not re-walked.
-    /// `.fresh` (the default) always re-walks, so callers that act on the number
-    /// (interactive scan, delete) never see a stale value.
-    public func allocatedSize(at path: String, policy: SizeCachePolicy = .fresh) -> Int64 {
-        let url = URL(fileURLWithPath: path)
-        if isSymlink(at: url) { return 0 }
-
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else { return 0 }
-
-        if isDirectory.boolValue {
-            return cachedDirectorySize(at: url, policy: policy)
-        }
-        return fileAllocatedSize(at: url)
-    }
-
-    private func cachedDirectorySize(at url: URL, policy: SizeCachePolicy) -> Int64 {
-        guard policy == .cached, let cache else {
-            return directoryAllocatedSize(at: url)
-        }
-        let mtime = directoryMtime(at: url)
-        if let hit = cache.validSize(for: url.path, currentMtime: mtime) {
-            return hit
-        }
-        let size = directoryAllocatedSize(at: url)
-        // Never cache a partial total left by a cancelled walk.
-        if !Task.isCancelled {
-            cache.record(size, for: url.path, mtime: mtime)
-        }
-        return size
-    }
-
-    private func directoryMtime(at url: URL) -> Date? {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-    }
-
-    public func directoryAllocatedSize(at url: URL) -> Int64 {
-        guard let enumerator = fileManager.enumerator(
-            at: url,
-            includingPropertiesForKeys: [.totalFileAllocatedSizeKey, .isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey],
-            options: []
-        ) else { return 0 }
-
-        var total: Int64 = 0
-        for case let item as URL in enumerator {
-            // Bail out of a large walk promptly when the owning scan task is cancelled.
-            if Task.isCancelled { break }
-            if isSymlink(at: item) {
-                enumerator.skipDescendants()
-                continue
+    /// With `.cached`, a folder whose date did not change since it was last measured is
+    /// not read again. `.fresh` always reads, for numbers somebody is about to act on.
+    func measure(
+        _ paths: [String],
+        policy: SizeCachePolicy = .fresh,
+        isCancelled: @escaping @Sendable () -> Bool = { false },
+        onItem: (@Sendable (Int, TreeMeasure) -> Void)? = nil
+    ) -> [TreeMeasure] {
+        var results = [TreeMeasure](repeating: TreeMeasure(), count: paths.count)
+        var toRead: [Int] = []
+        for (index, path) in paths.enumerated() {
+            if policy == .cached, let cache, let known = cache.validMeasure(for: path, currentMtime: Self.modificationDate(path)) {
+                results[index] = known
+                onItem?(index, known)
+            } else {
+                toRead.append(index)
             }
-            total += fileAllocatedSize(at: item)
         }
-        return total
+        let threads = policy == .cached ? TreeMeasurer.backgroundThreads : TreeMeasurer.interactiveThreads
+        let indices = toRead
+        let measured = TreeMeasurer(threadCount: threads).measure(
+            indices.map { paths[$0] },
+            isCancelled: isCancelled,
+            onItem: { position, measure in onItem?(indices[position], measure) }
+        )
+        // A cancelled walk leaves partial totals; never remember those.
+        let isComplete = !isCancelled()
+        for (position, index) in indices.enumerated() {
+            results[index] = measured[position]
+            if isComplete {
+                cache?.record(measured[position], for: paths[index], mtime: Self.modificationDate(paths[index]))
+            }
+        }
+        return results
     }
 
-    private func fileAllocatedSize(at url: URL) -> Int64 {
-        guard let values = try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]),
-              let size = values.totalFileAllocatedSize else { return 0 }
-        return Int64(size)
+    /// Bytes the disk gets back when `path` is deleted.
+    public func reclaimableSize(at path: String, policy: SizeCachePolicy = .fresh) -> Int64 {
+        measure([path], policy: policy)[0].reclaimableBytes
     }
 
-    private func isSymlink(at url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+    private static func modificationDate(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 }

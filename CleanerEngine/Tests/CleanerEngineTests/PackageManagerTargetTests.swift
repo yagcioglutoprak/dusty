@@ -27,10 +27,10 @@ final class PackageManagerTargetTests: XCTestCase {
     }
 
     func testDownloadCachesAreDeveloperLevelAndRegenerate() {
-        for id in ["uv-cache", "bun-cache", "deno-cache", "dart-pub-cache", "cypress-cache"] {
+        for id in ["uv-cache", "bun-cache", "deno-cache", "dart-pub-cache", "test-browsers"] {
             let t = target(id)
             XCTAssertEqual(t.level, .developer, "\(id) belongs in the Developer level")
-            XCTAssertTrue(t.regenerates, "\(id) is a pure download cache")
+            XCTAssertEqual(t.comeback, .download, "\(id) is a pure download cache")
             XCTAssertTrue(t.deletesContentsNotDirectory, "\(id) clears contents, keeps the dir")
             XCTAssertFalse(t.requiresExplicitOptIn, "\(id) needs no opt-in: it re-downloads on demand")
         }
@@ -39,7 +39,7 @@ final class PackageManagerTargetTests: XCTestCase {
     func testMavenRepositoryIsOptInAndDoesNotClaimToRegenerate() {
         let maven = target("maven-repository")
         XCTAssertTrue(maven.requiresExplicitOptIn, "Locally installed artifacts cannot be re-downloaded")
-        XCTAssertFalse(maven.regenerates)
+        XCTAssertEqual(maven.comeback, .never)
         XCTAssertTrue(maven.needsUserSelection, "Opt-in targets must never be pre-selected")
     }
 
@@ -52,7 +52,7 @@ final class PackageManagerTargetTests: XCTestCase {
             // The directory above ~/.pub-cache is the home folder itself,
             // which must never validate.
             ("dart-pub-cache", "~"),
-            ("cypress-cache", "~/Library/Caches"),
+            ("test-browsers", "~/Library/Caches"),
         ] {
             let t = target(id)
             let v = validator(for: t)

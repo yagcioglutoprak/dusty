@@ -35,10 +35,11 @@ final class AIModelStoreTests: XCTestCase {
         CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
             deletionLog: InMemoryDeletionLogStore(),
-            homeDirectory: tempHome
+            homeDirectory: tempHome,
+            usage: { .none }
         )
     }
 
@@ -138,7 +139,6 @@ final class AIModelStoreTests: XCTestCase {
         XCTAssertEqual(t.category, "AI Models")
         XCTAssertTrue(t.requiresExplicitOptIn, "Models are deliberate downloads, never auto-selected")
         XCTAssertTrue(t.needsUserSelection)
-        XCTAssertFalse(t.regenerates)
         XCTAssertTrue(CleanupTargetRegistry.level3.contains { $0.id == "ai-model-caches" })
     }
 

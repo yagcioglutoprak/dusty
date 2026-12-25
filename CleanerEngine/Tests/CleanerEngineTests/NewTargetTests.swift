@@ -41,7 +41,7 @@ final class NewTargetTests: XCTestCase {
         let t = target("teams-cache")
         XCTAssertEqual(t.level, .safe)
         XCTAssertTrue(t.deletesContentsNotDirectory)
-        XCTAssertTrue(t.regenerates)
+        XCTAssertEqual(t.comeback, .byItself)
         XCTAssertEqual(t.requiresAppBundleID, "com.microsoft.teams2")
 
         let v = validator(for: t)
@@ -58,7 +58,7 @@ final class NewTargetTests: XCTestCase {
     func testZoomUpdatesOnlyReachesTheAutoUpdaterFolder() {
         let t = target("zoom-updates")
         XCTAssertEqual(t.level, .safe)
-        XCTAssertTrue(t.regenerates)
+        XCTAssertEqual(t.comeback, .download)
 
         let v = validator(for: t)
         let updater = home("Library/Application Support/zoom.us/AutoUpdater")
@@ -71,9 +71,8 @@ final class NewTargetTests: XCTestCase {
 
     // MARK: - Telegram
 
-    func testTelegramResolvesOnlyExistingMediaCaches() throws {
+    func testTelegramResolvesOnlyMediaCaches() throws {
         let t = target("telegram-media-cache")
-        XCTAssertTrue(t.usesDynamicPaths)
         XCTAssertEqual(t.level, .safe)
 
         try makeDirs([
@@ -89,6 +88,7 @@ final class NewTargetTests: XCTestCase {
         let resolved = Set(v.resolveAllowlistedPaths(for: t))
         XCTAssertEqual(resolved, [
             home("Library/Application Support/Telegram Desktop/tdata/user_data/cache"),
+            home("Library/Application Support/Telegram Desktop/tdata/user_data/media_cache"),
             home("Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/account-12345/postbox/media"),
             home("Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/appstore/account-67890/postbox/media"),
         ])
@@ -113,11 +113,13 @@ final class NewTargetTests: XCTestCase {
                         "tdata holds session keys, must be blocked")
     }
 
-    func testTelegramRestoreRootsCoverBothBuilds() {
+    func testTelegramRestoreRootsCoverBothBuilds() throws {
         let t = target("telegram-media-cache")
+        let media = "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/account-1/postbox/media"
+        try makeDirs([media])
         let v = validator(for: t)
         let roots = v.restoreRoots(for: t)
-        XCTAssertTrue(roots.contains(home("Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram")))
+        XCTAssertTrue(roots.contains(home(media)))
         XCTAssertTrue(roots.contains(home("Library/Application Support/Telegram Desktop/tdata/user_data/cache")))
     }
 
@@ -128,7 +130,6 @@ final class NewTargetTests: XCTestCase {
         XCTAssertEqual(t.level, .deep)
         XCTAssertTrue(t.requiresExplicitOptIn, "Models are deliberate downloads, never auto-selected")
         XCTAssertTrue(t.needsUserSelection)
-        XCTAssertFalse(t.regenerates)
 
         let v = validator(for: t)
         XCTAssertNil(v.validateDeletionPath(home(".ollama/models"), for: t).error)
@@ -142,7 +143,8 @@ final class NewTargetTests: XCTestCase {
         try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         let engine = CleanerEngine(
             validator: SafetyValidator(fileManager: fileManager, homeDirectory: tempHome, bootVolumeURL: tempHome),
-            homeDirectory: tempHome
+            homeDirectory: tempHome,
+            usage: { .none }
         )
         // The validator expands "~" against tempHome, so the scan sees the temp models dir.
         let result = await engine.scanTarget(t, options: CleanerOptions())

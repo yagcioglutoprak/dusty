@@ -8,6 +8,37 @@ public enum SafetyError: Error, Equatable, Sendable {
     case outsideBootVolume(String)
     case pathTraversal(String)
     case invalidPath(String)
+    case inUse(String, by: String)
+}
+
+/// Where one target may delete, worked out once and used for a whole scan or clean.
+public struct CleanupScope: Sendable {
+    public let target: CleanupTarget
+    /// Folders (or single items) the target may clean.
+    public let roots: [String]
+    /// Folders inside those roots that belong to another target or must stay.
+    let offLimits: [String]
+    /// Volumes mounted somewhere below the home folder or the roots.
+    let mountPoints: [String]
+
+    /// `path` is off limits, or lies inside something that is.
+    func isOffLimits(_ path: String) -> Bool {
+        offLimits.contains { Self.path(path, isInside: $0) }
+    }
+
+    /// Deleting `path` would take something off limits with it.
+    func holdsOffLimits(_ path: String) -> Bool {
+        offLimits.contains { Self.path($0, isInside: path) }
+    }
+
+    /// Case-insensitive because the default macOS volume is: `~/.cache/HuggingFace` is
+    /// the same folder.
+    static func path(_ path: String, isInside root: String) -> Bool {
+        guard path.count >= root.count else { return false }
+        let path = path.lowercased()
+        let root = root.lowercased()
+        return path == root || path.hasPrefix(root + "/")
+    }
 }
 
 /// Enforces the allowlist model and safety rules. All deletion paths must pass validation here.
@@ -18,8 +49,8 @@ public struct SafetyValidator: @unchecked Sendable {
     private let fileManager: FileManager
     private let homeDirectory: URL
     private let bootVolumeURL: URL
+    private let allowedTargets: [CleanupTarget]
     private let allowedTargetIDs: Set<String>
-    private let allowedApplicationSupportSuffixes: [String]
 
     public init(
         fileManager: FileManager = .default,
@@ -31,8 +62,8 @@ public struct SafetyValidator: @unchecked Sendable {
         self.homeDirectory = homeDirectory ?? fileManager.homeDirectoryForCurrentUser
         // Use the data volume containing the home directory (not the read-only system volume at "/").
         self.bootVolumeURL = bootVolumeURL ?? self.homeDirectory
+        self.allowedTargets = allowedTargets
         self.allowedTargetIDs = Set(allowedTargets.map(\.id))
-        self.allowedApplicationSupportSuffixes = Self.applicationSupportSuffixes(from: allowedTargets)
     }
 
     /// Paths that must NEVER be touched, even as prefixes.
@@ -44,29 +75,16 @@ public struct SafetyValidator: @unchecked Sendable {
         "Music",
         "Movies",
         "Mail",
-        "Mobile Documents", // iCloud Drive
+        "Library/Mail",
+        "Library/Messages",
+        "Library/Mobile Documents", // iCloud Drive
+        "Library/CloudStorage",
+        "Library/Keychains",
+        "Mobile Documents",
         "Keychains",
     ]
 
-    /// Application Support is blocked unless the path is one of the explicit, named
-    /// cache subfolders an allowed target declares. The exemptions are derived from the
-    /// targets' own path templates, so registering a new app cache target is a single
-    /// registry edit and the validator can never drift out of sync with it. Each
-    /// template names a specific cache directory, never an app's whole Application
-    /// Support folder, so real data (workspaces, settings, databases) stays protected.
-    /// The allowlist-root containment check below is the real gate; this list only
-    /// decides what is NOT prohibited.
-    private static func applicationSupportSuffixes(from targets: [CleanupTarget]) -> [String] {
-        let prefix = "~/Library/Application Support"
-        var suffixes: [String] = []
-        for target in targets {
-            for template in target.pathTemplates where template.hasPrefix(prefix + "/") {
-                let suffix = String(template.dropFirst(prefix.count))
-                if suffix.count > 1 { suffixes.append(suffix) }
-            }
-        }
-        return suffixes
-    }
+    // MARK: - Paths
 
     public func expandPath(_ template: String) -> String {
         if template.hasPrefix("~/") {
@@ -78,135 +96,187 @@ public struct SafetyValidator: @unchecked Sendable {
         return template
     }
 
+    /// Every existing folder a template with `*` stands for. A template without one is
+    /// returned as it is, whether or not the folder exists.
+    func expandPattern(_ template: String) -> [String] {
+        let path = expandPath(template)
+        guard path.contains("*") else { return [path] }
+        var matches = [""]
+        for component in path.split(separator: "/").map(String.init) {
+            matches = matches.flatMap { parent -> [String] in
+                guard component.contains("*") else { return [parent + "/" + component] }
+                let names = (try? fileManager.contentsOfDirectory(atPath: parent)) ?? []
+                return names
+                    .filter { !$0.hasPrefix(".") && fnmatch(component, $0, 0) == 0 }
+                    .map { parent + "/" + $0 }
+                    .filter { fileManager.isRealDirectory($0) }
+            }
+        }
+        return matches.filter { fileManager.fileExists(atPath: $0) }.sorted()
+    }
+
     public func resolveAllowlistedPaths(for target: CleanupTarget) -> [String] {
         guard allowedTargetIDs.contains(target.id) else { return [] }
-
-        if target.usesDynamicPaths {
-            return resolveDynamicPaths(for: target)
-        }
-
-        return target.pathTemplates.map { expandPath($0) }
+        if target.usesDynamicPaths { return resolveDynamicPaths(for: target) }
+        return target.pathTemplates.flatMap(expandPattern)
     }
+
+    // MARK: - Scope
+
+    public func scope(for target: CleanupTarget) -> CleanupScope {
+        scope(for: target, roots: resolveAllowlistedPaths(for: target))
+    }
+
+    /// Where a cleaned item may be put back. Dynamic targets find their items by looking
+    /// at the disk, and an item that was just cleaned is no longer there to find, so they
+    /// are checked against the fixed folders the search covers.
+    public func restoreScope(for target: CleanupTarget) -> CleanupScope {
+        scope(for: target, roots: restoreRoots(for: target))
+    }
+
+    private func scope(for target: CleanupTarget, roots: [String]) -> CleanupScope {
+        let roots = roots.map(Paths.standardized)
+        var offLimits = (CleanupTargetRegistry.excludedSubpaths[target.id] ?? []).map(expandPath)
+        if !target.usesDynamicPaths {
+            // The more specific target owns the folder: Homebrew's downloads are Homebrew's,
+            // not an app cache.
+            for other in allowedTargets where other.id != target.id && !other.usesDynamicPaths {
+                for path in other.pathTemplates.flatMap(expandPattern) {
+                    let isInner = roots.contains {
+                        CleanupScope.path(path, isInside: $0) && path.count > $0.count
+                    }
+                    if isInner { offLimits.append(path) }
+                }
+            }
+        }
+        // The same folders by their real location, so a link cannot lead into them.
+        offLimits += offLimits.map(Paths.resolved)
+        return CleanupScope(
+            target: target,
+            roots: roots,
+            offLimits: Array(Set(offLimits)).sorted(),
+            mountPoints: Self.mountPoints()
+        )
+    }
+
+    /// Static directories a target's deleted items may be restored into. Targets with no
+    /// filesystem paths (simctl, docker) return nothing, because there is nothing of
+    /// theirs a restore could legitimately recreate.
+    public func restoreRoots(for target: CleanupTarget) -> [String] {
+        guard allowedTargetIDs.contains(target.id) else { return [] }
+        if target.id == "desktop-app-caches" {
+            return target.pathTemplates.map(expandPath).flatMap {
+                ChromiumAppCaches.restorableFolders(in: $0, fileManager: fileManager)
+            }
+        }
+        return target.pathTemplates.flatMap(expandPattern)
+    }
+
+    // MARK: - Validation
 
     public func validateDeletionPath(_ path: String, for target: CleanupTarget) -> Result<Void, SafetyError> {
-        validateDeletionPath(path, for: target, allowlistedRoots: resolveAllowlistedPaths(for: target))
+        validate(path, in: scope(for: target))
     }
 
-    /// Validate a single path with the target's allowlist roots supplied by the caller.
-    /// Lets a batch delete resolve dynamic roots (e.g. `simctl list`, Downloads scan) once
-    /// instead of re-resolving for every path.
-    public func validateDeletionPath(
-        _ path: String,
-        for target: CleanupTarget,
-        allowlistedRoots: [String]
-    ) -> Result<Void, SafetyError> {
-        guard allowedTargetIDs.contains(target.id) else {
-            return .failure(.pathNotInAllowlist(path))
-        }
-
-        if containsPathTraversal(path) {
-            return .failure(.pathTraversal(path))
-        }
-
-        let standardized = (path as NSString).standardizingPath
-        guard !standardized.isEmpty else {
-            return .failure(.invalidPath(path))
-        }
-
-        if containsPathTraversal(standardized) {
-            return .failure(.pathTraversal(standardized))
-        }
-
-        let url = URL(fileURLWithPath: standardized, isDirectory: true)
-
-        if isSymlink(at: url) {
-            return .failure(.symlinkRefusal(standardized))
-        }
-
-        if matchesProhibitedPath(standardized) {
-            return .failure(.prohibitedPath(standardized))
-        }
-
-        if matchesExcludedSubpath(standardized, for: target) {
-            return .failure(.prohibitedPath(standardized))
-        }
-
-        guard isPath(standardized, underAnyOf: allowlistedRoots, for: target) else {
-            return .failure(.pathNotInAllowlist(standardized))
-        }
-
-        // Defense in depth against ANCESTOR symlinks. `standardizingPath` does not resolve
-        // symlinks, and the leaf check above only inspects the final component, so a symlinked
-        // directory anywhere above the leaf (e.g. a relocated `~/Library/Caches`) could otherwise
-        // redirect a delete outside the allowlist. Resolve symlinks on both sides and require the
-        // resolved candidate to still live inside a resolved allowlist root.
-        guard isPath(standardized, underAnyOfResolvingSymlinks: allowlistedRoots) else {
-            return .failure(.symlinkRefusal(standardized))
-        }
-
-        if !isOnBootVolume(url) {
-            return .failure(.outsideBootVolume(standardized))
-        }
-
-        return .success(())
+    public func validateRestoreDestination(_ path: String, for target: CleanupTarget) -> Result<Void, SafetyError> {
+        validate(path, in: restoreScope(for: target))
     }
 
     public func isPathAllowlisted(_ path: String, for target: CleanupTarget) -> Bool {
-        validateDeletionPath(path, for: target).error == nil
+        if case .success = validateDeletionPath(path, for: target) { return true }
+        return false
     }
 
-    /// Validate where a restore is allowed to put a file back. Runs the same pipeline as
-    /// deletion validation (traversal, prohibited paths, containment, ancestor symlinks),
-    /// but against the target's *static* roots: dynamic targets re-resolve their paths by
-    /// scanning the disk, and a just-deleted item is no longer there to be found, so the
-    /// resolved list can never contain a restore destination.
-    public func validateRestoreDestination(_ path: String, for target: CleanupTarget) -> Result<Void, SafetyError> {
-        validateDeletionPath(path, for: target, allowlistedRoots: restoreRoots(for: target))
-    }
+    public func validate(_ path: String, in scope: CleanupScope) -> Result<Void, SafetyError> {
+        guard allowedTargetIDs.contains(scope.target.id) else {
+            return .failure(.pathNotInAllowlist(path))
+        }
+        if containsPathTraversal(path) {
+            return .failure(.pathTraversal(path))
+        }
+        let standardized = Paths.standardized(path)
+        guard standardized.hasPrefix("/") else {
+            return .failure(.invalidPath(path))
+        }
+        if isSymlink(standardized) {
+            return .failure(.symlinkRefusal(standardized))
+        }
 
-    /// Static directories a target's deleted items may be restored into. Mirrors
-    /// `resolveDynamicPaths`: each dynamic target maps to the fixed base directory its
-    /// scan enumerates. Targets with no filesystem paths (simctl, docker) return nothing,
-    /// because there is nothing of theirs a restore could legitimately recreate.
-    public func restoreRoots(for target: CleanupTarget) -> [String] {
-        guard allowedTargetIDs.contains(target.id) else { return [] }
-        guard target.usesDynamicPaths else {
-            return target.pathTemplates.map { expandPath($0) }
+        let resolved = Paths.resolved(standardized)
+        if isProhibited(standardized, resolved: resolved, scope: scope) {
+            return .failure(.prohibitedPath(standardized))
         }
-        switch target.id {
-        case "xcode-device-support":
-            return [expandPath("~/Library/Developer/Xcode/iOS DeviceSupport")]
-        case "xcode-archives":
-            return [expandPath("~/Library/Developer/Xcode/Archives")]
-        case "downloads-installers":
-            return [expandPath("~/Downloads")]
-        case "old-simulators":
-            return [expandPath("~/Library/Developer/CoreSimulator/Devices")]
-        case "telegram-media-cache":
-            return [
-                expandPath("~/Library/Application Support/Telegram Desktop/tdata/user_data/cache"),
-                expandPath("~/Library/Application Support/Telegram Desktop/tdata/user_data/media_cache"),
-                expandPath("~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram")
-            ]
-        case "stale-project-artifacts":
-            // Restores go back under the scanned project roots.
-            return target.pathTemplates.map { expandPath($0) }
-        default:
-            return []
+        if scope.isOffLimits(standardized) || scope.isOffLimits(resolved) {
+            return .failure(.prohibitedPath(standardized))
         }
+        // An item that contains a folder of another target would take it along.
+        let swallowed = scope.offLimits.contains {
+            CleanupScope.path($0, isInside: standardized) && fileManager.fileExists(atPath: $0)
+        }
+        if swallowed {
+            return .failure(.prohibitedPath(standardized))
+        }
+
+        guard scope.roots.contains(where: { Self.path(standardized, isInside: $0) }) else {
+            return .failure(.pathNotInAllowlist(standardized))
+        }
+        // Defense in depth against ANCESTOR symlinks. `standardizingPath` does not resolve
+        // symlinks, and the check above only looks at the last component, so a symlinked
+        // directory anywhere above the leaf (a relocated `~/Library/Caches`) could redirect
+        // a delete outside the allowlist. Resolve both sides and require containment again.
+        guard scope.roots.contains(where: { Self.path(resolved, isInside: Paths.resolved($0)) }) else {
+            return .failure(.symlinkRefusal(standardized))
+        }
+
+        if !isOnBootVolume(URL(fileURLWithPath: standardized)) {
+            return .failure(.outsideBootVolume(standardized))
+        }
+        // A disk image or network share mounted inside the item: deleting the folder
+        // would empty the volume.
+        if scope.mountPoints.contains(where: { Self.path($0, isInside: resolved) }) {
+            return .failure(.outsideBootVolume(standardized))
+        }
+        return .success(())
     }
 
     // MARK: - Private
 
-    private func isSymlink(at url: URL) -> Bool {
-        guard let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]) else {
-            return false
+    /// The home folders nothing may touch, checked against the path as written and as
+    /// resolved. The second pass is the real defense: an allowlist root that is itself a
+    /// link into a protected location (`~/Library/Caches/x` -> `~/Documents`) looks
+    /// innocent on the surface.
+    private func isProhibited(_ path: String, resolved: String, scope: CleanupScope) -> Bool {
+        let home = homeDirectory.path
+        return prohibits(path, home: home, roots: scope.roots)
+            || prohibits(resolved, home: Paths.resolved(home), roots: scope.roots.map(Paths.resolved))
+    }
+
+    private func prohibits(_ path: String, home: String, roots: [String]) -> Bool {
+        for prefix in Self.prohibitedPrefixes where CleanupScope.path(path, isInside: home + "/" + prefix) {
+            return true
         }
-        return values.isSymbolicLink == true
+        // Application Support holds real data. Only a named cache folder inside an app's
+        // folder may be cleaned, never an app's whole folder, whatever the registry says.
+        let applicationSupport = home + "/Library/Application Support"
+        guard CleanupScope.path(path, isInside: applicationSupport) else { return false }
+        return !roots.contains { root in
+            CleanupScope.path(path, isInside: root)
+                && CleanupScope.path(root, isInside: applicationSupport)
+                && root.dropFirst(applicationSupport.count).split(separator: "/").count >= 2
+        }
+    }
+
+    private static func path(_ path: String, isInside root: String) -> Bool {
+        path == root || path.hasPrefix(root + "/")
+    }
+
+    private func isSymlink(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 
     private func containsPathTraversal(_ path: String) -> Bool {
-        path.split(separator: "/").contains(where: { $0 == ".." })
+        path.split(separator: "/").contains("..")
     }
 
     public func isOnBootVolume(_ url: URL) -> Bool {
@@ -220,231 +290,64 @@ public struct SafetyValidator: @unchecked Sendable {
     private static func volumeMountPoint(for path: String) -> String? {
         var stats = statfs()
         guard statfs(path, &stats) == 0 else { return nil }
-        return withUnsafePointer(to: stats.f_mntonname) { ptr in
-            ptr.withMemoryRebound(to: CChar.self, capacity: Int(MNAMELEN)) {
-                String(cString: $0)
-            }
+        return mountPoint(of: stats)
+    }
+
+    private static func mountPoint(of stats: statfs) -> String {
+        withUnsafeBytes(of: stats.f_mntonname) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
         }
     }
 
-    private static func volumeID(for path: String) -> fsid_t? {
-        var stats = statfs()
-        guard statfs(path, &stats) == 0 else { return nil }
-        return stats.f_fsid
+    private static func mountPoints() -> [String] {
+        let count = getfsstat(nil, 0, MNT_NOWAIT)
+        guard count > 0 else { return [] }
+        var volumes = Array(repeating: statfs(), count: Int(count) + 8)
+        let filled = getfsstat(&volumes, Int32(volumes.count * MemoryLayout<statfs>.stride), MNT_NOWAIT)
+        guard filled > 0 else { return [] }
+        return volumes.prefix(Int(filled)).map(mountPoint(of:)).filter { $0 != "/" }
     }
 
-    private static func volumeIDsMatch(_ a: fsid_t, _ b: fsid_t) -> Bool {
-        withUnsafeBytes(of: a) { aBytes in
-            withUnsafeBytes(of: b) { bBytes in
-                aBytes.elementsEqual(bBytes)
-            }
-        }
-    }
-
-    /// True when `path` is a prohibited home subtree. Checked twice: against the
-    /// surface (standardized) path, and against the symlink-resolved path. The second
-    /// pass is the real defense: an allowlist root that is itself a symlink into a
-    /// protected location (say `~/Library/Caches/x` -> `~/Documents`) produces a
-    /// surface path that looks innocent (under Caches) but resolves into Documents.
-    /// Without resolving here, only the containment check at `validateDeletionPath`
-    /// would run on the resolved path, and it merely confirms the leaf is *inside*
-    /// the (also-resolved) root, which it is. So the prohibition must be re-evaluated
-    /// after resolution, against a resolved home (so the `/var` -> `/private/var`
-    /// system symlink does not break the prefix match).
-    private func matchesProhibitedPath(_ path: String) -> Bool {
-        if prohibits(path, relativeToHome: homeDirectory.path) { return true }
-
-        let resolved = realPath(path)
-        let resolvedHome = realPath(homeDirectory.path)
-        if resolved != path || resolvedHome != homeDirectory.path {
-            if prohibits(resolved, relativeToHome: resolvedHome) { return true }
-        }
-        return false
-    }
-
-    /// Prefix logic for `matchesProhibitedPath`, parameterized on the home root so it
-    /// can be applied to both the surface and the symlink-resolved path.
-    private func prohibits(_ path: String, relativeToHome homePath: String) -> Bool {
-        for prohibited in Self.prohibitedPrefixes {
-            let blocked = (homePath as NSString).appendingPathComponent(prohibited)
-            if path == blocked || path.hasPrefix(blocked + "/") {
-                return true
-            }
-        }
-
-        let appSupport = (homePath as NSString).appendingPathComponent("Library/Application Support")
-        if path == appSupport || path.hasPrefix(appSupport + "/") {
-            let allowed = allowedApplicationSupportSuffixes.contains { suffix in
-                path.hasSuffix(suffix) || path.contains(suffix + "/")
-            }
-            if !allowed {
-                return true
-            }
-        }
-
-        let keychainPath = (homePath as NSString).appendingPathComponent("Library/Keychains")
-        if path == keychainPath || path.hasPrefix(keychainPath + "/") {
-            return true
-        }
-
-        return false
-    }
-
-    /// True when `path` is, or is inside, a subtree the target's root contains but the
-    /// target may not delete (`CleanupTargetRegistry.excludedSubpaths`). Case-insensitive
-    /// because the default APFS volume is: `~/.cache/HuggingFace` is the same folder.
-    /// Checked on the symlink-resolved path too, so a link elsewhere under the root
-    /// cannot lead into an excluded subtree.
-    private func matchesExcludedSubpath(_ path: String, for target: CleanupTarget) -> Bool {
-        guard let excluded = CleanupTargetRegistry.excludedSubpaths[target.id] else { return false }
-        let resolved = realPath(path)
-        for template in excluded {
-            let root = expandPath(template)
-            if Self.path(path, isInside: root) || Self.path(resolved, isInside: realPath(root)) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private static func path(_ path: String, isInside root: String) -> Bool {
-        let path = path.lowercased()
-        let root = root.lowercased()
-        return path == root || path.hasPrefix(root + "/")
-    }
-
-    private func isPath(_ path: String, underAnyOf roots: [String], for target: CleanupTarget) -> Bool {
-        for root in roots {
-            let standardizedRoot = (root as NSString).standardizingPath
-            if path == standardizedRoot || path.hasPrefix(standardizedRoot + "/") {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Containment check after fully resolving symlinks on both the candidate and each root,
-    /// so an ancestor symlink cannot smuggle a path outside its allowlist root.
-    private func isPath(_ path: String, underAnyOfResolvingSymlinks roots: [String]) -> Bool {
-        let realCandidate = realPath(path)
-        for root in roots {
-            let realRoot = realPath((root as NSString).standardizingPath)
-            if realCandidate == realRoot || realCandidate.hasPrefix(realRoot + "/") {
-                return true
-            }
-        }
-        return false
-    }
-
-    /// Resolve symlinks in a path. Falls back to the input if resolution yields an empty string.
-    private func realPath(_ path: String) -> String {
-        let resolved = (path as NSString).resolvingSymlinksInPath
-        return resolved.isEmpty ? path : resolved
-    }
+    // MARK: - Dynamic targets
 
     private func resolveDynamicPaths(for target: CleanupTarget) -> [String] {
+        let roots = target.pathTemplates.map(expandPath)
         switch target.id {
+        case "desktop-app-caches":
+            return roots.flatMap { ChromiumAppCaches.cacheFolders(in: $0, fileManager: fileManager) }
         case "xcode-device-support":
-            return oldDeviceSupportPaths()
+            return roots.flatMap { root in
+                DeviceSupport.outdated(in: (try? fileManager.contentsOfDirectory(atPath: root)) ?? [])
+                    .map { root + "/" + $0 }
+            }
         case "xcode-archives":
-            return archivePaths()
+            return roots.flatMap(archives)
         case "simulator-unavailable":
             return ["simctl:unavailable"]
         case "docker-prune":
-            return dockerInstalled() ? ["docker:system-prune"] : []
+            return DockerCLI.path(fileManager: fileManager) == nil ? [] : ["docker:system-prune"]
         case "downloads-installers":
-            return installerPathsInDownloads()
+            return roots.flatMap { InstallerFiles.old(in: $0, fileManager: fileManager) }
         case "old-simulators":
-            return unusedSimulatorDevicePaths()
-        case "telegram-media-cache":
-            return telegramMediaCachePaths()
+            return roots.flatMap {
+                SimulatorHelper.unusedDevices(in: $0, fileManager: fileManager).map(\.path)
+            }
         case "stale-project-artifacts":
-            return StaleProjectScanner.staleArtifacts(
-                scanRoots: target.pathTemplates.map { expandPath($0) },
-                fileManager: fileManager
-            ).map(\.path)
+            return StaleProjectScanner.staleArtifacts(scanRoots: roots, fileManager: fileManager).map(\.path)
         default:
-            return target.pathTemplates.map { expandPath($0) }
+            return roots
         }
     }
 
-    /// Telegram's re-downloadable media caches, and nothing else of Telegram's.
-    /// The telegram.org build uses two fixed cache dirs under tdata; the App Store
-    /// build keeps one media cache per signed-in account inside its group container.
-    /// Chat databases (`postbox/db`) and settings are never resolved.
-    private func telegramMediaCachePaths() -> [String] {
-        var paths: [String] = []
-        for template in [
-            "~/Library/Application Support/Telegram Desktop/tdata/user_data/cache",
-            "~/Library/Application Support/Telegram Desktop/tdata/user_data/media_cache"
-        ] {
-            let path = expandPath(template)
-            if fileManager.fileExists(atPath: path) { paths.append(path) }
+    /// Individual `.xcarchive` bundles under `Archives/<date>/`.
+    private func archives(in root: String) -> [String] {
+        ((try? fileManager.contentsOfDirectory(atPath: root)) ?? []).sorted().flatMap { day -> [String] in
+            let folder = root + "/" + day
+            guard fileManager.isRealDirectory(folder) else { return [] }
+            return ((try? fileManager.contentsOfDirectory(atPath: folder)) ?? [])
+                .filter { $0.hasSuffix(".xcarchive") }
+                .sorted()
+                .map { folder + "/" + $0 }
         }
-        let group = expandPath("~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram")
-        for base in [group, (group as NSString).appendingPathComponent("appstore")] {
-            guard let entries = try? fileManager.contentsOfDirectory(atPath: base) else { continue }
-            for entry in entries where entry.hasPrefix("account-") {
-                let media = (base as NSString).appendingPathComponent("\(entry)/postbox/media")
-                if fileManager.fileExists(atPath: media) { paths.append(media) }
-            }
-        }
-        return paths
-    }
-
-    /// Individual `.xcarchive` bundles under `~/Library/Developer/Xcode/Archives/<date>/`.
-    private func archivePaths() -> [String] {
-        let base = expandPath("~/Library/Developer/Xcode/Archives")
-        guard let dateDirs = try? fileManager.contentsOfDirectory(atPath: base) else { return [] }
-        var archives: [String] = []
-        for dateDir in dateDirs {
-            let dayPath = (base as NSString).appendingPathComponent(dateDir)
-            var isDir: ObjCBool = false
-            guard fileManager.fileExists(atPath: dayPath, isDirectory: &isDir), isDir.boolValue,
-                  let entries = try? fileManager.contentsOfDirectory(atPath: dayPath) else { continue }
-            for entry in entries where entry.hasSuffix(".xcarchive") {
-                archives.append((dayPath as NSString).appendingPathComponent(entry))
-            }
-        }
-        return archives
-    }
-
-    private func oldDeviceSupportPaths() -> [String] {
-        let base = expandPath("~/Library/Developer/Xcode/iOS DeviceSupport")
-        guard let contents = try? fileManager.contentsOfDirectory(atPath: base) else { return [] }
-        let sorted = contents.sorted { $0.localizedStandardCompare($1) == .orderedDescending }
-        guard sorted.count > 1 else { return [] }
-        return sorted.dropFirst().map { (base as NSString).appendingPathComponent($0) }
-    }
-
-    private func installerPathsInDownloads() -> [String] {
-        let downloads = expandPath("~/Downloads")
-        guard let contents = try? fileManager.contentsOfDirectory(atPath: downloads) else { return [] }
-        let cutoff = Date().addingTimeInterval(-30 * 86400)
-        return contents.compactMap { name -> String? in
-            let lower = name.lowercased()
-            guard lower.hasSuffix(".dmg") || lower.hasSuffix(".pkg") else { return nil }
-            let path = (downloads as NSString).appendingPathComponent(name)
-            guard let modified = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
-                  modified < cutoff else { return nil }
-            return path
-        }
-    }
-
-    private func unusedSimulatorDevicePaths() -> [String] {
-        let base = expandPath("~/Library/Developer/CoreSimulator/Devices")
-        return SimulatorHelper.unusedDevicePaths(basePath: base, fileManager: fileManager).map(\.path)
-    }
-
-    private func dockerInstalled() -> Bool {
-        fileManager.fileExists(atPath: "/usr/local/bin/docker")
-            || fileManager.fileExists(atPath: "/opt/homebrew/bin/docker")
-    }
-}
-
-private extension Result where Success == Void, Failure == SafetyError {
-    var error: SafetyError? {
-        if case .failure(let e) = self { return e }
-        return nil
     }
 }

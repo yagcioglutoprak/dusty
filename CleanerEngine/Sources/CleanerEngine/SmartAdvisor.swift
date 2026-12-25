@@ -25,7 +25,7 @@ public struct Advisory: Codable, Sendable, Hashable, Identifiable {
 /// months. Injected directories keep it fully testable without a real /Applications.
 public struct SmartAdvisor: @unchecked Sendable {
     private let fileManager: FileManager
-    private let applicationsDirectory: String
+    private let applicationsDirectories: [String]
     private let binaryDirectories: [String]
 
     /// Caches below this size are not worth an advisory.
@@ -35,19 +35,18 @@ public struct SmartAdvisor: @unchecked Sendable {
 
     public init(
         fileManager: FileManager = .default,
-        applicationsDirectory: String = "/Applications",
+        applicationsDirectories: [String] = ["/Applications", NSHomeDirectory() + "/Applications"],
         binaryDirectories: [String] = ["/usr/local/bin", "/opt/homebrew/bin"]
     ) {
         self.fileManager = fileManager
-        self.applicationsDirectory = applicationsDirectory
+        self.applicationsDirectories = applicationsDirectories
         self.binaryDirectories = binaryDirectories
     }
 
     public func advisories(for scan: FullScanResult, now: Date = Date()) -> [Advisory] {
         var found: [Advisory] = []
-        let results = scan.levelResults.values.flatMap(\.targetResults)
 
-        for result in results {
+        for result in scan.targetResults {
             if let orphan = orphanAdvisory(for: result) {
                 found.append(orphan)
             } else if let stale = staleCacheAdvisory(for: result, now: now) {
@@ -66,14 +65,14 @@ public struct SmartAdvisor: @unchecked Sendable {
 
         let check: (tool: String, installed: Bool)?
         switch result.target.id {
-        case "xcode-derived-data", "xcode-device-support", "core-simulator-caches", "xcode-archives":
+        case "xcode-derived-data", "xcode-previews", "xcode-device-support", "core-simulator-caches", "xcode-archives":
             check = ("Xcode", appInstalled(named: "Xcode"))
         case "ollama-models":
             check = ("Ollama", appInstalled(named: "Ollama") || binaryInstalled(named: "ollama"))
         case "jetbrains-cache":
             check = (L10n.t("advisory.tool.jetbrains", "a JetBrains IDE"), jetBrainsInstalled())
         case "unity-cache":
-            check = ("Unity", appInstalled(named: "Unity") || directoryExists("\(applicationsDirectory)/Unity"))
+            check = ("Unity", appInstalled(named: "Unity") || applicationsDirectories.contains { directoryExists($0 + "/Unity") })
         default:
             check = nil
         }
@@ -97,23 +96,10 @@ public struct SmartAdvisor: @unchecked Sendable {
 
     private func staleCacheAdvisory(for result: TargetScanResult, now: Date) -> Advisory? {
         guard result.totalBytes >= Self.minimumAdvisoryBytes else { return nil }
-        // Only regenerating caches: age says nothing about installers or archives.
-        guard result.target.regenerates else { return nil }
+        // Only what comes back: age says nothing about installers or archives.
+        guard result.target.comeback != .never, !result.target.requiresExplicitOptIn else { return nil }
 
-        let dates = result.resolvedPaths.compactMap(\.lastModified)
-        guard !dates.isEmpty, var newest = dates.max() else { return nil }
-
-        let shallowDays = now.timeIntervalSince(newest) / 86400
-        guard shallowDays >= Double(Self.staleCacheDays) else { return nil }
-
-        // The shallow stat only sees direct-child changes; a cache can churn deep
-        // inside without bumping its root. Verify with a bounded walk before
-        // claiming anything is untouched. A recent file anywhere kills the advisory.
-        for resolved in result.resolvedPaths {
-            if let deepNewest = newestModification(under: resolved.path), deepNewest > newest {
-                newest = deepNewest
-            }
-        }
+        guard let newest = result.resolvedPaths.compactMap(\.lastModified).max() else { return nil }
         let days = Int(now.timeIntervalSince(newest) / 86400)
         guard days >= Self.staleCacheDays else { return nil }
 
@@ -136,34 +122,10 @@ public struct SmartAdvisor: @unchecked Sendable {
         )
     }
 
-    /// Newest content-modification date in a tree, sampling at most `limit` entries.
-    /// The cap keeps advisories cheap on huge caches. A truncated walk can miss a
-    /// recent file and let a false "untouched" through; that is an accepted trade:
-    /// an advisory is a pointer, it never selects or deletes anything.
-    private func newestModification(under path: String, limit: Int = 1500) -> Date? {
-        guard let enumerator = fileManager.enumerator(
-            at: URL(fileURLWithPath: path),
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsPackageDescendants]
-        ) else { return nil }
-
-        var newest: Date?
-        var visited = 0
-        for case let item as URL in enumerator {
-            visited += 1
-            if visited > limit { break }
-            if let date = try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
-                if newest.map({ date > $0 }) ?? true { newest = date }
-            }
-        }
-        return newest
-    }
-
     // MARK: - Installed-tool checks
 
     private func appInstalled(named name: String) -> Bool {
-        guard let entries = try? fileManager.contentsOfDirectory(atPath: applicationsDirectory) else { return false }
-        return entries.contains { $0.hasPrefix(name) && $0.hasSuffix(".app") }
+        installedApps.contains { $0.hasPrefix(name) }
     }
 
     private func binaryInstalled(named name: String) -> Bool {
@@ -180,10 +142,13 @@ public struct SmartAdvisor: @unchecked Sendable {
             "IntelliJ", "PyCharm", "WebStorm", "PhpStorm", "CLion", "GoLand",
             "Rider", "RubyMine", "DataGrip", "AppCode", "Android Studio", "Fleet"
         ]
-        guard let entries = try? fileManager.contentsOfDirectory(atPath: applicationsDirectory) else { return false }
-        return entries.contains { entry in
-            entry.hasSuffix(".app") && ideNames.contains { entry.hasPrefix($0) }
-        }
+        return installedApps.contains { app in ideNames.contains { app.hasPrefix($0) } }
+    }
+
+    private var installedApps: [String] {
+        applicationsDirectories
+            .flatMap { (try? fileManager.contentsOfDirectory(atPath: $0)) ?? [] }
+            .filter { $0.hasSuffix(".app") }
     }
 
     private static let dayFormatter: DateFormatter = {

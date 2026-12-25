@@ -26,18 +26,32 @@ public enum CleanupAction: String, Codable, Sendable, Hashable {
     }
 }
 
+/// What happens after an item is gone. This, not where the item lives, decides how
+/// carefully Dusty treats it: what is ticked by default, which items the planner takes
+/// first, and what goes to the Trash instead of being deleted.
+public enum Comeback: String, Codable, Sendable, Hashable, CaseIterable {
+    /// The app fills it again on its own and nobody notices.
+    case byItself
+    /// Downloaded again the next time something needs it.
+    case download
+    /// Built again the next time, so one build is slower.
+    case rebuild
+    /// Nothing can make it again.
+    case never
+}
+
 /// A data-driven cleanup target. Adding or removing a target is a one-line change in `CleanupTargetRegistry`.
 public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
     public let id: String
     public let displayName: String
     public let level: CleanupLevel
-    /// Path templates relative to home or absolute. `~` expands to the user home directory.
+    /// Path templates relative to home or absolute. `~` expands to the user home
+    /// directory; a `*` stands for any part of one folder name (`Chrome/*/Cache`).
     public let pathTemplates: [String]
     public let category: String
     /// When true, delete directory contents but keep the directory itself.
     public let deletesContentsNotDirectory: Bool
-    /// When true, the data regenerates automatically (safe tier).
-    public let regenerates: Bool
+    public let comeback: Comeback
     /// How selected items are removed. Defaults to ordinary file deletion.
     public let action: CleanupAction
     /// When true, items are ALWAYS permanently deleted, never moved to Trash, even
@@ -57,6 +71,12 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
     public let respectsLogAgeThreshold: Bool
     /// When true, user must explicitly opt in (e.g. Docker prune).
     public let requiresExplicitOptIn: Bool
+    /// How many folders deep Dusty may look for the part of an item that a running
+    /// program uses. 1 leaves the whole item alone. Package stores that hold one folder
+    /// per tool go deeper, so one running tool does not lock 20 GB.
+    public let inUseDepth: Int
+    /// Never touched by a clean that nobody is watching.
+    public let attendedOnly: Bool
 
     public init(
         id: String,
@@ -65,7 +85,7 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
         pathTemplates: [String],
         category: String,
         deletesContentsNotDirectory: Bool = false,
-        regenerates: Bool = false,
+        comeback: Comeback = .byItself,
         action: CleanupAction = .files,
         bypassesTrash: Bool = false,
         requiresAppClosed: String? = nil,
@@ -73,7 +93,9 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
         usesDynamicPaths: Bool = false,
         requiresIndividualSelection: Bool = false,
         respectsLogAgeThreshold: Bool = false,
-        requiresExplicitOptIn: Bool = false
+        requiresExplicitOptIn: Bool = false,
+        inUseDepth: Int = 1,
+        attendedOnly: Bool = false
     ) {
         self.id = id
         self.displayName = displayName
@@ -81,7 +103,7 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
         self.pathTemplates = pathTemplates
         self.category = category
         self.deletesContentsNotDirectory = deletesContentsNotDirectory
-        self.regenerates = regenerates
+        self.comeback = comeback
         self.action = action
         self.bypassesTrash = bypassesTrash
         self.requiresAppClosed = requiresAppClosed
@@ -90,6 +112,8 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
         self.requiresIndividualSelection = requiresIndividualSelection
         self.respectsLogAgeThreshold = respectsLogAgeThreshold
         self.requiresExplicitOptIn = requiresExplicitOptIn
+        self.inUseDepth = inUseDepth
+        self.attendedOnly = attendedOnly
     }
 
     public var needsUserSelection: Bool {
@@ -104,6 +128,11 @@ public struct CleanupTarget: Identifiable, Codable, Sendable, Hashable {
     public var localizedName: String {
         L10n.t("target.\(id)", displayName)
     }
+
+    /// One sentence on what this is, for someone who has never heard of it.
+    public var explanation: String {
+        L10n.t("about.\(id)", "")
+    }
 }
 
 public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
@@ -111,13 +140,20 @@ public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
     public let path: String
     public let displayName: String
     public let targetID: String
+    /// What the disk gets back when this item goes.
     public var estimatedBytes: Int64
+    /// What the item occupies. Larger than `estimatedBytes` when it shares storage with
+    /// files that stay.
+    public var onDiskBytes: Int64
+    /// The user's (or the default) choice. An item in use is skipped whatever this says.
     public var isSelected: Bool
-    public var errorMessage: String?
-    /// When the item was last written to, from the scan. Nil for external commands
-    /// and for items the scan could not stat. Feeds the "untouched for N days"
-    /// advisories; decodes as nil from scan results recorded before it existed.
+    /// The newest write anywhere inside the item. Nil for external commands and for
+    /// items the scan could not read.
     public var lastModified: Date?
+    /// The program that has this item open right now.
+    public var inUseBy: String?
+    /// Folders inside the item that a running program uses. The rest can still go.
+    public var keptPaths: [String]
 
     public init(
         id: String = UUID().uuidString,
@@ -125,18 +161,30 @@ public struct ResolvedPath: Identifiable, Codable, Sendable, Hashable {
         displayName: String,
         targetID: String,
         estimatedBytes: Int64 = 0,
+        onDiskBytes: Int64? = nil,
         isSelected: Bool = true,
-        errorMessage: String? = nil,
-        lastModified: Date? = nil
+        lastModified: Date? = nil,
+        inUseBy: String? = nil,
+        keptPaths: [String] = []
     ) {
         self.id = id
         self.path = path
         self.displayName = displayName
         self.targetID = targetID
         self.estimatedBytes = estimatedBytes
+        self.onDiskBytes = onDiskBytes ?? estimatedBytes
         self.isSelected = isSelected
-        self.errorMessage = errorMessage
         self.lastModified = lastModified
+        self.inUseBy = inUseBy
+        self.keptPaths = keptPaths
+    }
+
+    /// Ticked, and nothing is using it.
+    public var willBeCleaned: Bool { isSelected && inUseBy == nil }
+
+    /// Most of the item is shared with files that stay, so it looks bigger than it is.
+    public var isMostlyShared: Bool {
+        onDiskBytes - estimatedBytes > 100_000_000 && estimatedBytes < onDiskBytes / 2
     }
 }
 
@@ -146,21 +194,34 @@ public struct TargetScanResult: Identifiable, Codable, Sendable {
     public var resolvedPaths: [ResolvedPath]
     public var totalBytes: Int64
     public var scanErrors: [String]
+    /// macOS refused to open part of this target.
+    public var needsFullDiskAccess: Bool
 
-    public init(target: CleanupTarget, resolvedPaths: [ResolvedPath], scanErrors: [String] = []) {
+    public init(
+        target: CleanupTarget,
+        resolvedPaths: [ResolvedPath],
+        scanErrors: [String] = [],
+        needsFullDiskAccess: Bool = false
+    ) {
         self.id = target.id
         self.target = target
         self.resolvedPaths = resolvedPaths
         self.totalBytes = resolvedPaths.reduce(0) { $0 + $1.estimatedBytes }
         self.scanErrors = scanErrors
+        self.needsFullDiskAccess = needsFullDiskAccess
     }
 
     public var selectedBytes: Int64 {
-        resolvedPaths.filter(\.isSelected).reduce(0) { $0 + $1.estimatedBytes }
+        resolvedPaths.filter(\.willBeCleaned).reduce(0) { $0 + $1.estimatedBytes }
     }
 
     public var selectedCount: Int {
-        resolvedPaths.filter(\.isSelected).count
+        resolvedPaths.filter(\.willBeCleaned).count
+    }
+
+    /// Programs that keep part of this target busy.
+    public var usedBy: [String] {
+        Array(Set(resolvedPaths.compactMap(\.inUseBy))).sorted()
     }
 }
 
@@ -185,24 +246,19 @@ public struct LevelScanResult: Codable, Sendable {
 
     public var hasSelection: Bool { selectedCount > 0 }
 
+    /// What a clean of this level would take.
     public var selectedPaths: [ResolvedPath] {
-        targetResults.flatMap(\.resolvedPaths).filter(\.isSelected)
+        targetResults.flatMap(\.resolvedPaths).filter(\.willBeCleaned)
     }
 
+    /// Programs to quit for a complete clean: they hold something that is ticked.
     public var runningAppsToQuit: [String] {
-        var apps = Set<String>()
-        for result in targetResults {
-            guard let app = result.target.requiresAppClosed else { continue }
-            let hasSelected = result.resolvedPaths.contains(where: \.isSelected)
-            if hasSelected { apps.insert(app) }
-        }
-        return apps.sorted()
+        let busy = targetResults.flatMap(\.resolvedPaths).filter(\.isSelected).compactMap(\.inUseBy)
+        return Array(Set(busy)).sorted()
     }
 
-    public var hasPermissionErrors: Bool {
-        targetResults.contains { result in
-            result.scanErrors.contains { $0.localizedCaseInsensitiveContains("permission") || $0.contains("Operation not permitted") }
-        }
+    public var needsFullDiskAccess: Bool {
+        targetResults.contains(where: \.needsFullDiskAccess)
     }
 }
 
@@ -216,6 +272,10 @@ public struct FullScanResult: Codable, Sendable {
         self.scannedAt = scannedAt
         self.totalBytes = levelResults.values.reduce(0) { $0 + $1.totalBytes }
     }
+
+    public var targetResults: [TargetScanResult] {
+        CleanupLevel.allCases.compactMap { levelResults[$0] }.flatMap(\.targetResults)
+    }
 }
 
 public struct DeletionEntry: Codable, Sendable, Identifiable {
@@ -225,7 +285,8 @@ public struct DeletionEntry: Codable, Sendable, Identifiable {
     public let bytes: Int64
     public let movedToTrash: Bool
     public let dryRun: Bool
-    /// Where the item landed in Trash (for Undo / later purge).
+    /// Where the item waits while the clean can still be undone: Dusty's own holding
+    /// folder, or the Trash for items nothing can make again.
     public let trashedPath: String?
     /// The cleanup target that authorized this deletion. Restore re-validates the
     /// destination against this target's allowlist, so an entry without it (older
@@ -286,35 +347,26 @@ public struct DeletionResult: Sendable {
     }
 }
 
+/// Where cleaned items go.
+public enum Disposal: Sendable, Hashable {
+    /// Deleted at once. For cleans nobody is watching.
+    case delete
+    /// Moved to Dusty's holding folder, so the clean can be undone until `purge`. With
+    /// `trashIrreplaceable`, items that can never be made again go to the Trash instead
+    /// and stay there until the user empties it.
+    case undoable(trashIrreplaceable: Bool)
+    /// Everything goes to the Trash and stays there.
+    case trash
+}
+
 public struct CleanerOptions: Sendable {
     public var dryRun: Bool
-    public var moveToTrash: Bool
+    public var disposal: Disposal
     public var logAgeThresholdDays: Int
-    public var cleanupLevel: CleanupLevel?
-    /// When set, deletes at every level are parked in the Trash first so the clean can
-    /// be undone for a short window. The caller decides afterwards whether to purge
-    /// them (reclaiming space) or leave them in the Trash.
-    public var trashForUndo: Bool
 
-    public init(
-        dryRun: Bool = false,
-        moveToTrash: Bool = false,
-        logAgeThresholdDays: Int = 30,
-        cleanupLevel: CleanupLevel? = nil,
-        trashForUndo: Bool = false
-    ) {
+    public init(dryRun: Bool = false, disposal: Disposal = .delete, logAgeThresholdDays: Int = 30) {
         self.dryRun = dryRun
-        self.moveToTrash = moveToTrash
+        self.disposal = disposal
         self.logAgeThresholdDays = logAgeThresholdDays
-        self.cleanupLevel = cleanupLevel
-        self.trashForUndo = trashForUndo
-    }
-
-    /// The `moveToTrash` preference keeps Developer/Deep items in the Trash for the
-    /// user to empty later. Safe items are regenerable junk, so they only ever pass
-    /// through the Trash for the undo window, never to stay.
-    public var effectiveMoveToTrash: Bool {
-        if let level = cleanupLevel, level != .safe, moveToTrash { return true }
-        return trashForUndo
     }
 }

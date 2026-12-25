@@ -1,10 +1,10 @@
 import Foundation
 
-/// Pure cleanup engine: no SwiftUI dependencies. Fully unit-testable.
+/// The cleanup engine: finds, measures, deletes, and takes it back. No UI code.
 ///
-/// `@unchecked Sendable`: every stored dependency is immutable (`let`) and itself thread-safe.
-/// The only reference type reachable is `FileManager`, used solely for delegate-free, concurrency-safe
-/// queries (existence checks, attributes, enumeration), so the engine is safe to share across scan tasks.
+/// `@unchecked Sendable`: every stored dependency is immutable (`let`) and itself
+/// thread-safe. The only reference type reachable is `FileManager`, used without a
+/// delegate, so the engine is safe to share across tasks.
 public final class CleanerEngine: @unchecked Sendable {
     private let fileManager: FileManager
     private let validator: SafetyValidator
@@ -12,10 +12,12 @@ public final class CleanerEngine: @unchecked Sendable {
     private let diskMonitor: DiskSpaceMonitor
     private let deletionLog: DeletionLogStore
     private let homeDirectory: URL
+    private let holdingArea: HoldingArea
+    private let takeUsage: @Sendable () -> UsageSnapshot
+    private let asksOtherTools: Bool
 
-    /// Cap on concurrent directory walks during a scan, so a background scan stays a
-    /// good citizen on the disk instead of starting one walk per target at once.
-    private let maxConcurrentScans = 4
+    /// Targets looked up at once. Some of them wait for `simctl` or Docker.
+    private let maxConcurrentTargets = 6
 
     public init(
         fileManager: FileManager = .default,
@@ -23,275 +25,180 @@ public final class CleanerEngine: @unchecked Sendable {
         sizeCalculator: SizeCalculator? = nil,
         diskMonitor: DiskSpaceMonitor? = nil,
         deletionLog: DeletionLogStore? = nil,
-        homeDirectory: URL? = nil
+        homeDirectory: URL? = nil,
+        usage: (@Sendable () -> UsageSnapshot)? = nil,
+        asksOtherTools: Bool = true
     ) {
+        let home = homeDirectory ?? fileManager.homeDirectoryForCurrentUser
         self.fileManager = fileManager
-        self.homeDirectory = homeDirectory ?? fileManager.homeDirectoryForCurrentUser
-        self.validator = validator ?? SafetyValidator(fileManager: fileManager)
-        // The default calculator carries a size cache so `.cached` background scans
-        // can skip re-walking unchanged directories. Injected calculators decide for themselves.
-        self.sizeCalculator = sizeCalculator ?? SizeCalculator(fileManager: fileManager, cache: SizeCache())
+        self.homeDirectory = home
+        self.validator = validator ?? SafetyValidator(fileManager: fileManager, homeDirectory: homeDirectory)
+        // The default calculator remembers sizes, so a background scan can skip folders
+        // that did not change. Injected calculators decide for themselves.
+        self.sizeCalculator = sizeCalculator ?? SizeCalculator(cache: SizeCache())
         self.diskMonitor = diskMonitor ?? DiskSpaceMonitor(fileManager: fileManager)
         self.deletionLog = deletionLog ?? FileDeletionLogStore(fileManager: fileManager)
+        self.holdingArea = HoldingArea(homeDirectory: home)
+        self.asksOtherTools = asksOtherTools
+        self.takeUsage = usage ?? { UsageSnapshot.take(home: home.path) }
     }
 
     public var logFileURL: URL { deletionLog.logFileURL }
 
     // MARK: - Scan
 
+    /// Find every item first, then measure them all together. Measuring dominates, and
+    /// one shared pool of threads keeps busy however unevenly the space is spread.
     public func scan(
         levels: Set<CleanupLevel> = Set(CleanupLevel.allCases),
         options: CleanerOptions = CleanerOptions(),
         sizingPolicy: SizeCachePolicy = .fresh,
         progress: ScanProgressHandler? = nil
     ) async -> FullScanResult {
-        let targets = CleanupLevel.allCases
-            .filter { levels.contains($0) }
-            .flatMap { CleanupTargetRegistry.targets(for: $0) }
+        let targets = CleanupTargetRegistry.all.filter { levels.contains($0.level) }
+        // Docker, tmutil and simctl can take seconds to answer, and there is nothing to
+        // measure afterwards. They run beside the measuring, not before it.
+        let commands = asksOtherTools ? targets.filter(\.action.isExternalCommand) : []
+        let collector = TargetCollector(
+            fileManager: fileManager, validator: validator, usage: takeUsage(), options: options, now: Date())
 
-        let total = targets.count
-        let counter = ScanProgressCounter()
+        async let commandCollections = runBounded(commands, maxConcurrent: commands.count) { collector.collect($0) }
 
-        // Bounded concurrency keeps a background scan from starting a directory walk
-        // per target all at once. Progress is reported as each target finishes.
-        let scanned = await runBounded(targets, maxConcurrent: maxConcurrentScans) { [self] target in
-            let result = await self.scanTarget(target, options: options, sizingPolicy: sizingPolicy)
-            if let progress {
-                let done = await counter.increment()
-                progress(ScanProgress(completed: done, total: total, currentTargetName: target.displayName))
-            }
-            return (target.id, result)
+        let collections = await runBounded(
+            targets.filter { !$0.action.isExternalCommand }, maxConcurrent: maxConcurrentTargets
+        ) { target in
+            progress?(ScanProgress(completed: 0, total: 0, currentTargetName: target.localizedName))
+            return collector.collect(target)
         }
 
-        var resultsByTargetID: [String: TargetScanResult] = [:]
-        for (id, result) in scanned { resultsByTargetID[id] = result }
+        let cancellation = CancellationFlag()
+        let measured = await withTaskCancellationHandler {
+            await Task.detached(priority: sizingPolicy == .cached ? .utility : .userInitiated) { [self] in
+                measure(collections, policy: sizingPolicy, cancellation: cancellation, progress: progress)
+            }.value
+        } onCancel: {
+            cancellation.cancel()
+        }
+        let results = measured + measure(
+            await commandCollections, policy: sizingPolicy, cancellation: cancellation, progress: nil)
 
         var levelResults: [CleanupLevel: LevelScanResult] = [:]
-        for level in CleanupLevel.allCases where levels.contains(level) {
-            let levelTargets = CleanupTargetRegistry.targets(for: level)
-            let targetResults = levelTargets.compactMap { resultsByTargetID[$0.id] }
-            levelResults[level] = LevelScanResult(level: level, targetResults: targetResults)
+        for level in levels {
+            // In registry order, whatever finished first.
+            levelResults[level] = LevelScanResult(level: level, targetResults: targets.compactMap { target in
+                target.level == level ? results.first { $0.target.id == target.id } : nil
+            })
         }
-
         return FullScanResult(levelResults: levelResults)
     }
 
-    public func scanTarget(
-        _ target: CleanupTarget,
-        options: CleanerOptions,
-        sizingPolicy: SizeCachePolicy = .fresh
-    ) async -> TargetScanResult {
-        scanTargetSync(target, options: options, sizingPolicy: sizingPolicy)
+    /// One target on its own, for tests.
+    func scanTarget(_ target: CleanupTarget, options: CleanerOptions = CleanerOptions()) async -> TargetScanResult {
+        let collector = TargetCollector(
+            fileManager: fileManager, validator: validator, usage: takeUsage(), options: options, now: Date())
+        return measure([collector.collect(target)], policy: .fresh, cancellation: CancellationFlag(), progress: nil)[0]
     }
 
-    private func scanTargetSync(
-        _ target: CleanupTarget,
-        options: CleanerOptions,
-        sizingPolicy: SizeCachePolicy
-    ) -> TargetScanResult {
-        if Task.isCancelled { return TargetScanResult(target: target, resolvedPaths: []) }
-        var scanErrors: [String] = []
-        var resolvedPaths: [ResolvedPath] = []
-
-        if target.action == .simctlDeleteUnavailable {
-            let udids = SimulatorHelper.unavailableDeviceUDIDs()
-            let base = validator.expandPath("~/Library/Developer/CoreSimulator/Devices")
-            let bytes = udids.reduce(Int64(0)) { sum, udid in
-                sum + sizeCalculator.allocatedSize(at: (base as NSString).appendingPathComponent(udid), policy: sizingPolicy)
-            }
-            let count = udids.count
-            let label = count > 0
-                ? L10n.f("simctl.unavailable.count", "Unavailable simulators (%d devices)", count)
-                : L10n.t("simctl.unavailable.none", "Unavailable simulators (none found)")
-            resolvedPaths.append(ResolvedPath(
-                path: "simctl:delete unavailable",
-                displayName: label,
-                targetID: target.id,
-                estimatedBytes: bytes,
-                isSelected: count > 0
-            ))
-            return TargetScanResult(target: target, resolvedPaths: resolvedPaths, scanErrors: scanErrors)
+    private func measure(
+        _ collections: [TargetCollector.Collection],
+        policy: SizeCachePolicy,
+        cancellation: CancellationFlag,
+        progress: ScanProgressHandler?
+    ) -> [TargetScanResult] {
+        guard !cancellation.isCancelled else {
+            return collections.map { TargetScanResult(target: $0.target, resolvedPaths: []) }
+        }
+        let items = collections.flatMap { collection in
+            collection.candidates.filter { $0.knownBytes == nil }.map { ($0.path, collection.target.localizedName) }
+        }
+        let counter = ProgressCounter(total: items.count)
+        var measures = sizeCalculator.measure(
+            items.map(\.0), policy: policy, isCancelled: { cancellation.isCancelled }
+        ) { index, measure in
+            guard let progress else { return }
+            let (completed, bytes) = counter.add(measure.reclaimableBytes)
+            progress(ScanProgress(
+                completed: completed, total: counter.total, bytesFound: bytes, currentTargetName: items[index].1))
+        }[...]
+        guard !cancellation.isCancelled else {
+            return collections.map { TargetScanResult(target: $0.target, resolvedPaths: []) }
         }
 
-        if target.action == .dockerPrune {
-            if validator.resolveAllowlistedPaths(for: target).isEmpty {
-                return TargetScanResult(
-                    target: target,
-                    resolvedPaths: [],
-                    scanErrors: [L10n.t("error.dockerNotInstalled", "Docker not installed")]
-                )
-            }
-            let bytes = estimateDockerReclaimable()
-            resolvedPaths.append(ResolvedPath(
-                path: "docker:system prune",
-                displayName: L10n.t("docker.prune.item", "All unused images, build cache & stopped containers"),
-                targetID: target.id,
-                estimatedBytes: bytes,
-                isSelected: false
-            ))
-            return TargetScanResult(target: target, resolvedPaths: resolvedPaths)
-        }
-
-        if target.action == .simctlDeleteDevice {
-            let base = validator.expandPath("~/Library/Developer/CoreSimulator/Devices")
-            let devices = SimulatorHelper.unusedDevicePaths(basePath: base, fileManager: fileManager)
-            for device in devices {
-                if Task.isCancelled { break }
-                let bytes = sizeCalculator.allocatedSize(at: device.path, policy: sizingPolicy)
-                resolvedPaths.append(ResolvedPath(
-                    path: device.path,
-                    displayName: device.name,
-                    targetID: target.id,
-                    estimatedBytes: bytes,
-                    isSelected: false
-                ))
-            }
-            return TargetScanResult(target: target, resolvedPaths: resolvedPaths, scanErrors: scanErrors)
-        }
-
-        if target.action == .tmutilDeleteSnapshot {
-            for snapshot in TimeMachineSnapshotHelper.listSnapshots() {
-                resolvedPaths.append(ResolvedPath(
-                    path: snapshot.dateToken,
-                    displayName: snapshot.displayName,
-                    targetID: target.id,
-                    // tmutil reports no per-snapshot size; real reclaim shows in the free-space delta.
-                    estimatedBytes: 0,
-                    isSelected: false
-                ))
-            }
-            return TargetScanResult(target: target, resolvedPaths: resolvedPaths, scanErrors: scanErrors)
-        }
-
-        if target.id == "stale-project-artifacts" {
-            let roots = target.pathTemplates.map { validator.expandPath($0) }
-            let stale = StaleProjectScanner.staleArtifacts(scanRoots: roots, fileManager: fileManager)
-            // Resolve the allowlist once for the whole batch; validating each
-            // artifact through the one-shot API would re-run the project walk
-            // per path.
-            let allowlistedRoots = stale.map(\.path)
-            for artifact in stale {
-                if Task.isCancelled { break }
-                if case .failure = validator.validateDeletionPath(
-                    artifact.path, for: target, allowlistedRoots: allowlistedRoots) { continue }
-                let bytes = sizeCalculator.allocatedSize(at: artifact.path, policy: sizingPolicy)
-                resolvedPaths.append(ResolvedPath(
-                    path: artifact.path,
-                    displayName: "\(artifact.projectName)/\(artifact.artifactName)",
-                    targetID: target.id,
-                    estimatedBytes: bytes,
-                    isSelected: false,
-                    lastModified: artifact.lastActivity
-                ))
-            }
-            return TargetScanResult(target: target, resolvedPaths: resolvedPaths, scanErrors: scanErrors)
-        }
-
-        let paths = pathsForScan(target: target, options: options)
-
-        for path in paths {
-            if Task.isCancelled { break }
-            switch validator.validateDeletionPath(path, for: target) {
-            case .failure(let error):
-                scanErrors.append("\(path): \(error)")
-                continue
-            case .success:
-                break
-            }
-
-            var isDir: ObjCBool = false
-            guard fileManager.fileExists(atPath: path, isDirectory: &isDir) else { continue }
-
-            if target.respectsLogAgeThreshold {
-                let agedFiles = logFilesOlderThan(days: options.logAgeThresholdDays, in: path)
-                for file in agedFiles {
-                    if Task.isCancelled { break }
-                    let bytes = sizeCalculator.allocatedSize(at: file, policy: sizingPolicy)
-                    resolvedPaths.append(ResolvedPath(
-                        path: file,
-                        displayName: (file as NSString).lastPathComponent,
-                        targetID: target.id,
-                        estimatedBytes: bytes,
-                        isSelected: target.needsUserSelection ? false : true,
-                        lastModified: modificationDate(atPath: file)
-                    ))
+        return collections.map { collection in
+            var needsFullDiskAccess = collection.needsFullDiskAccess
+            let resolved = collection.candidates.compactMap { candidate -> ResolvedPath? in
+                if let bytes = candidate.knownBytes {
+                    return resolvedPath(candidate, target: collection.target, bytes: bytes, onDisk: bytes, newest: nil)
                 }
-            } else if target.deletesContentsNotDirectory && isDir.boolValue {
-                if let children = try? fileManager.contentsOfDirectory(atPath: path) {
-                    for child in children {
-                        if Task.isCancelled { break }
-                        let childPath = (path as NSString).appendingPathComponent(child)
-                        if case .failure = validator.validateDeletionPath(childPath, for: target) { continue }
-                        let bytes = sizeCalculator.allocatedSize(at: childPath, policy: sizingPolicy)
-                        resolvedPaths.append(ResolvedPath(
-                            path: childPath,
-                            displayName: (childPath as NSString).lastPathComponent,
-                            targetID: target.id,
-                            estimatedBytes: bytes,
-                            isSelected: target.needsUserSelection ? false : true,
-                            lastModified: modificationDate(atPath: childPath)
-                        ))
+                let measure = measures.removeFirst()
+                if measure.deniedCount > 0 {
+                    needsFullDiskAccess = true
+                    // Closed to Dusty altogether: it could neither say what is inside nor
+                    // delete it.
+                    if measure.fileCount == 0 { return nil }
+                }
+                var bytes = measure.reclaimableBytes
+                var onDisk = measure.allocatedBytes
+                if !candidate.keptPaths.isEmpty {
+                    for kept in sizeCalculator.measure(candidate.keptPaths, policy: policy) {
+                        bytes -= kept.reclaimableBytes
+                        onDisk -= kept.allocatedBytes
                     }
                 }
-            } else {
-                let bytes = sizeCalculator.allocatedSize(at: path, policy: sizingPolicy)
-                resolvedPaths.append(ResolvedPath(
-                    path: path,
-                    displayName: (path as NSString).lastPathComponent,
-                    targetID: target.id,
-                    estimatedBytes: bytes,
-                    isSelected: target.needsUserSelection ? false : true,
-                    lastModified: modificationDate(atPath: path)
-                ))
+                return resolvedPath(
+                    candidate, target: collection.target,
+                    bytes: max(0, bytes), onDisk: max(0, onDisk), newest: measure.newestModification)
             }
+            return TargetScanResult(
+                target: collection.target,
+                resolvedPaths: resolved,
+                scanErrors: collection.errors,
+                needsFullDiskAccess: needsFullDiskAccess
+            )
         }
-
-        return TargetScanResult(target: target, resolvedPaths: resolvedPaths, scanErrors: scanErrors)
     }
 
-    private func pathsForScan(target: CleanupTarget, options: CleanerOptions) -> [String] {
-        if target.usesDynamicPaths {
-            return validator.resolveAllowlistedPaths(for: target)
-        }
-        return target.pathTemplates.map { validator.expandPath($0) }
+    private func resolvedPath(
+        _ candidate: TargetCollector.Candidate, target: CleanupTarget,
+        bytes: Int64, onDisk: Int64, newest: Date?
+    ) -> ResolvedPath {
+        ResolvedPath(
+            path: candidate.path,
+            displayName: candidate.displayName,
+            targetID: target.id,
+            estimatedBytes: bytes,
+            onDiskBytes: onDisk,
+            isSelected: candidate.isSelected,
+            lastModified: candidate.lastUsed ?? newest,
+            inUseBy: candidate.inUseBy,
+            keptPaths: candidate.keptPaths
+        )
     }
 
-    /// One stat, no walk. A directory's mtime only reflects direct-child changes,
-    /// so this is a shallow signal; SmartAdvisor re-verifies with a bounded walk
-    /// before claiming a cache is untouched.
-    private func modificationDate(atPath path: String) -> Date? {
-        (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-    }
-
-    private func logFilesOlderThan(days: Int, in directory: String) -> [String] {
-        let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
-        guard let enumerator = fileManager.enumerator(
-            at: URL(fileURLWithPath: directory),
-            includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        var results: [String] = []
-        for case let url as URL in enumerator {
-            if Task.isCancelled { break }
-            guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
-                  values.isRegularFile == true,
-                  let modified = values.contentModificationDate,
-                  modified < cutoff else { continue }
-            results.append(url.path)
-        }
-        return results
+    /// The same scan with a new answer to "who is using this", for when an app was quit
+    /// or opened since. Takes a fraction of a second; nothing is measured again.
+    public func refreshingUsage(of scan: FullScanResult) async -> FullScanResult {
+        await Task.detached(priority: .userInitiated) { [self] in
+            let collector = TargetCollector(
+                fileManager: fileManager, validator: validator, usage: takeUsage(),
+                options: CleanerOptions(), now: Date())
+            var levels = scan.levelResults
+            for (level, result) in levels {
+                var targets = result.targetResults
+                for t in targets.indices where !targets[t].target.action.isExternalCommand {
+                    for p in targets[t].resolvedPaths.indices {
+                        let path = targets[t].resolvedPaths[p]
+                        let (program, _) = collector.occupancy(of: path.path, target: targets[t].target)
+                        targets[t].resolvedPaths[p].inUseBy = program
+                    }
+                }
+                levels[level] = LevelScanResult(level: level, targetResults: targets)
+            }
+            return FullScanResult(levelResults: levels, scannedAt: scan.scannedAt)
+        }.value
     }
 
     // MARK: - Delete
-
-    public func delete(
-        levelResult: LevelScanResult,
-        options: CleanerOptions
-    ) async -> DeletionResult {
-        let pathsToDelete = levelResult.selectedPaths
-        return await delete(paths: pathsToDelete, targets: levelResult.targetResults.map(\.target), options: options)
-    }
 
     public func delete(
         paths: [ResolvedPath],
@@ -299,7 +206,7 @@ public final class CleanerEngine: @unchecked Sendable {
         options: CleanerOptions
     ) async -> DeletionResult {
         await Task.detached(priority: .userInitiated) { [self] in
-            self.deleteSync(paths: paths, targets: targets, options: options)
+            deleteSync(paths: paths, targets: targets, options: options)
         }.value
     }
 
@@ -308,382 +215,310 @@ public final class CleanerEngine: @unchecked Sendable {
         targets: [CleanupTarget],
         options: CleanerOptions
     ) -> DeletionResult {
-        let targetMap = Dictionary(uniqueKeysWithValues: targets.map { ($0.id, $0) })
-        // Resolve each target's allowlist roots ONCE. Dynamic targets shell out
-        // (e.g. `simctl list`) or scan directories, so re-resolving per path would
-        // repeat that work for every item in a multi-item delete.
-        let rootsByTargetID = Dictionary(uniqueKeysWithValues: targets.map {
-            ($0.id, validator.resolveAllowlistedPaths(for: $0))
-        })
+        var scopes: [String: CleanupScope] = [:]
+        for target in targets where !target.action.isExternalCommand && scopes[target.id] == nil {
+            scopes[target.id] = validator.scope(for: target)
+        }
+        let targetsByID = Dictionary(targets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Asked again now, not taken from the scan: minutes may have passed, and an app
+        // may have started in between.
+        let collector = TargetCollector(
+            fileManager: fileManager, validator: validator, usage: takeUsage(), options: options, now: Date())
+
         var entries: [DeletionEntry] = []
         var skipped: [(String, String)] = []
         let freeBefore = diskMonitor.availableCapacityBytes()
-        var bytesFreed: Int64 = 0
-        let useTrash = options.effectiveMoveToTrash
 
-        for resolved in paths {
-            guard let target = targetMap[resolved.targetID] else {
-                skipped.append((resolved.path, "Unknown target"))
-                continue
-            }
-
-            // External commands carry no real filesystem path: dispatch on the typed
-            // action and skip path validation (there is nothing to validate).
-            switch target.action {
-            case .simctlDeleteUnavailable:
-                let result = runSimctlDeleteUnavailable(dryRun: options.dryRun)
-                bytesFreed += result.bytes
-                entries.append(contentsOf: result.entries)
-                if let error = result.error { skipped.append((resolved.path, error)) }
-                continue
-            case .dockerPrune:
-                let result = runDockerPrune(dryRun: options.dryRun)
-                bytesFreed += result.bytes
-                entries.append(contentsOf: result.entries)
-                if let error = result.error { skipped.append((resolved.path, error)) }
-                continue
-            case .tmutilDeleteSnapshot:
-                let result = runTmutilDeleteSnapshot(token: resolved.path, dryRun: options.dryRun)
-                bytesFreed += result.bytes
-                entries.append(contentsOf: result.entries)
-                if let error = result.error { skipped.append((resolved.path, error)) }
-                continue
-            case .files, .simctlDeleteDevice:
-                break
-            }
-
-            let roots = rootsByTargetID[resolved.targetID] ?? []
-            switch validator.validateDeletionPath(resolved.path, for: target, allowlistedRoots: roots) {
-            case .failure(let error):
-                skipped.append((resolved.path, String(describing: error)))
-                continue
-            case .success:
-                break
-            }
-
-            // The scan measured this item moments ago and the UI showed that number.
-            // Re-walking a directory tree here would double the clean time, and for
-            // trash-move cleans (a single rename per item) the walk would BE the
-            // clean time. Reuse the scan's figure; the free-space delta in the
-            // result reports the ground truth. Only measure when the scan did not
-            // (callers that construct ResolvedPath by hand).
-            let sizeBefore = resolved.estimatedBytes > 0
-                ? resolved.estimatedBytes
-                : sizeCalculator.allocatedSize(at: resolved.path)
-
-            if options.dryRun {
-                let entry = DeletionEntry(path: resolved.path, bytes: sizeBefore, movedToTrash: false, dryRun: true, targetID: target.id)
-                entries.append(entry)
-                try? deletionLog.append(entry)
-                bytesFreed += sizeBefore
-                continue
-            }
-
-            do {
-                // Deleting a simulator goes through `simctl` (it also unregisters the
-                // device), not a raw filesystem remove. The path was validated above.
-                if target.action == .simctlDeleteDevice {
-                    try runSimctlDelete(udid: (resolved.path as NSString).lastPathComponent)
-                    let entry = DeletionEntry(path: resolved.path, bytes: sizeBefore, movedToTrash: false, dryRun: false, targetID: target.id)
-                    entries.append(entry)
-                    try? deletionLog.append(entry)
-                    bytesFreed += sizeBefore
-                    continue
-                }
-
-                // Targets whose destination is the Trash (Empty Trash) must always delete
-                // permanently, even on a Safe-undo clean, or they would just shuffle items
-                // within the Trash and reclaim nothing.
-                let moveThisToTrash = useTrash && !target.bypassesTrash
-                let standardized = (resolved.path as NSString).standardizingPath
-                let isRoot = roots.contains { ($0 as NSString).standardizingPath == standardized }
-
-                var trashedPath: String?
-                if target.deletesContentsNotDirectory && isRoot {
-                    try deleteDirectoryContents(at: resolved.path, target: target, moveToTrash: moveThisToTrash)
-                } else {
-                    trashedPath = try deleteItem(at: resolved.path, moveToTrash: moveThisToTrash)?.path
-                }
-                let entry = DeletionEntry(
-                    path: resolved.path,
-                    bytes: sizeBefore,
-                    movedToTrash: moveThisToTrash,
-                    dryRun: false,
-                    trashedPath: trashedPath,
-                    targetID: target.id
-                )
-                entries.append(entry)
-                try? deletionLog.append(entry)
-                bytesFreed += sizeBefore
-            } catch {
-                skipped.append((resolved.path, error.localizedDescription))
+        // The folder a target sweeps stays, only what is in it goes. Neither the app nor
+        // the command line asks for the folder itself, but a caller that does must not
+        // lose ~/Library/Caches, or the model stores in ~/.cache.
+        let items = paths.flatMap { item -> [ResolvedPath] in
+            guard let scope = scopes[item.targetID], scope.target.deletesContentsNotDirectory,
+                  scope.roots.contains(Paths.standardized(item.path)) else { return [item] }
+            var denied = false
+            return collector.sweep(item.path, scope: scope, denied: &denied).map {
+                ResolvedPath(path: $0, displayName: ($0 as NSString).lastPathComponent, targetID: item.targetID)
             }
         }
 
-        let freeAfter = diskMonitor.availableCapacityBytes()
+        for item in items {
+            guard let target = targetsByID[item.targetID] else {
+                skipped.append((item.path, "Unknown target"))
+                continue
+            }
+            do {
+                if target.action.isExternalCommand {
+                    let entry = try runCommand(target.action, item: item, dryRun: options.dryRun)
+                    entries.append(entry)
+                    try? deletionLog.append(entry)
+                    continue
+                }
+                guard let scope = scopes[target.id] else { throw SafetyError.pathNotInAllowlist(item.path) }
+                try validator.validate(item.path, in: scope).get()
+                let (program, busy) = collector.occupancy(of: item.path, target: target)
+                if let program { throw SafetyError.inUse(item.path, by: program) }
+
+                let (removed, partialError) = try remove(
+                    item, target: target, keeping: busy, scope: scope, options: options)
+                entries += removed
+                // Some of the item is gone and some stayed: both get reported.
+                if let partialError { skipped.append((item.path, Self.reason(partialError))) }
+                // One line per item, also when it was taken apart around a running tool.
+                try? deletionLog.append(DeletionEntry(
+                    path: item.path,
+                    bytes: item.estimatedBytes,
+                    movedToTrash: removed.first?.movedToTrash ?? false,
+                    dryRun: options.dryRun,
+                    trashedPath: removed.count == 1 ? removed[0].trashedPath : nil,
+                    targetID: target.id
+                ))
+            } catch {
+                skipped.append((item.path, Self.reason(error)))
+            }
+        }
+
         return DeletionResult(
             entries: entries,
-            bytesFreed: bytesFreed,
+            bytesFreed: entries.reduce(0) { $0 + $1.bytes },
             skippedPaths: skipped,
             freeSpaceBefore: freeBefore,
-            freeSpaceAfter: freeAfter
+            freeSpaceAfter: diskMonitor.availableCapacityBytes()
         )
     }
 
-    private func deleteDirectoryContents(at path: String, target: CleanupTarget, moveToTrash: Bool) throws {
-        guard let children = try? fileManager.contentsOfDirectory(atPath: path) else { return }
-        // Best effort: one locked or in-use child must not abort the rest of the
-        // directory. The first error is still thrown afterwards so the caller
-        // reports the path as (partially) skipped instead of silently succeeding.
+    private func remove(
+        _ item: ResolvedPath, target: CleanupTarget, keeping busy: [String],
+        scope: CleanupScope, options: CleanerOptions
+    ) throws -> (entries: [DeletionEntry], partialError: Error?) {
+        func entry(path: String, bytes: Int64, inTrash: Bool = false, waitingAt: String? = nil) -> DeletionEntry {
+            DeletionEntry(path: path, bytes: bytes, movedToTrash: inTrash, dryRun: options.dryRun,
+                          trashedPath: waitingAt, targetID: target.id)
+        }
+        // The scan measured this item and the screen showed that number. Reading a large
+        // tree again would take longer than the clean itself.
+        let bytes = item.estimatedBytes > 0 ? item.estimatedBytes : sizeCalculator.reclaimableSize(at: item.path)
+        if options.dryRun { return ([entry(path: item.path, bytes: bytes)], nil) }
+
+        if target.action == .simctlDeleteDevice {
+            // `simctl` also unregisters the device, a plain delete would not.
+            try runSimctl(["delete", (item.path as NSString).lastPathComponent], timeout: 120)
+            return ([entry(path: item.path, bytes: bytes)], nil)
+        }
+
+        let paths = busy.isEmpty ? [item.path] : parts(of: item.path, without: busy)
+        var entries: [DeletionEntry] = []
         var firstError: Error?
-        for child in children {
-            let childPath = (path as NSString).appendingPathComponent(child)
-            guard case .success = validator.validateDeletionPath(childPath, for: target) else { continue }
+        for path in paths {
             do {
-                try deleteItem(at: childPath, moveToTrash: moveToTrash)
+                if path != item.path { try validator.validate(path, in: scope).get() }
+                let (inTrash, waitingAt) = try dispose(of: path, target: target, disposal: options.disposal)
+                // The item was measured as one; its first part carries the figure.
+                entries.append(entry(path: path, bytes: entries.isEmpty ? bytes : 0, inTrash: inTrash, waitingAt: waitingAt))
             } catch {
                 firstError = firstError ?? error
             }
         }
-        if let firstError { throw firstError }
+        if entries.isEmpty, let firstError { throw firstError }
+        return (entries, firstError)
     }
 
-    @discardableResult
-    private func deleteItem(at path: String, moveToTrash: Bool) throws -> URL? {
-        let url = URL(fileURLWithPath: path)
-        if isSymlink(at: url) {
-            throw SafetyError.symlinkRefusal(path)
+    /// Everything in `path` except the folders a running program uses.
+    private func parts(of path: String, without busy: [String]) -> [String] {
+        ((try? fileManager.contentsOfDirectory(atPath: path)) ?? []).sorted().flatMap { name -> [String] in
+            let child = path + "/" + name
+            if busy.contains(where: { CleanupScope.path(child, isInside: $0) }) { return [] }
+            if busy.contains(where: { CleanupScope.path($0, isInside: child) }) { return parts(of: child, without: busy) }
+            return [child]
         }
+    }
 
-        if moveToTrash {
-            var resulting: NSURL?
-            try fileManager.trashItem(at: url, resultingItemURL: &resulting)
-            return resulting as URL?
+    private func dispose(
+        of path: String, target: CleanupTarget, disposal: Disposal
+    ) throws -> (inTrash: Bool, waitingAt: String?) {
+        if target.bypassesTrash {
+            try HoldingArea.forceRemove(path)
+            return (false, nil)
         }
-        try fileManager.removeItem(at: url)
-        return nil
+        switch disposal {
+        case .delete:
+            try HoldingArea.forceRemove(path)
+            return (false, nil)
+        case .undoable(let trashIrreplaceable):
+            if trashIrreplaceable && target.comeback == .never { return (true, try trash(path)) }
+            return (false, try holdingArea.park(path))
+        case .trash:
+            return (true, try trash(path))
+        }
     }
 
-    private func isSymlink(at url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+    private func trash(_ path: String) throws -> String? {
+        var destination: NSURL?
+        try fileManager.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &destination)
+        return destination?.path
     }
 
-    // MARK: - Undo (trash window)
+    private static func reason(_ error: Error) -> String {
+        if case SafetyError.inUse(_, let program) = error {
+            return L10n.f("skip.inUse", "in use by %@", program)
+        }
+        return (error as? SafetyError).map(String.init(describing:)) ?? error.localizedDescription
+    }
 
-    /// Move trashed items back to their original locations.
+    // MARK: - Undo
+
+    /// Put cleaned items back where they were.
     ///
-    /// Both sides of the move are validated: the source must resolve inside the user's
-    /// Trash, and the destination must pass `SafetyValidator` against the entry's recorded
-    /// cleanup target. A crafted or stale entry can neither pull files from outside the
-    /// Trash nor plant them outside the allowlist (say, into LaunchAgents). Entries
-    /// without target metadata are refused rather than guessed at.
+    /// Both sides of the move are validated: the item must be waiting in Dusty's holding
+    /// folder or in the user's Trash, and its destination must pass `SafetyValidator` for
+    /// the target that cleaned it. A crafted or stale entry can neither pull files from
+    /// elsewhere nor plant them outside the allowlist (say, in LaunchAgents).
     @discardableResult
     public func restore(_ entries: [DeletionEntry]) -> RestoreResult {
         var restored = 0
         var failures: [(path: String, reason: String)] = []
+        var scopes: [String: CleanupScope] = [:]
         for entry in entries {
-            guard let trashed = entry.trashedPath else {
-                failures.append((entry.path, "No trashed copy recorded"))
-                continue
-            }
-            guard isInsideTrash(trashed) else {
-                failures.append((entry.path, "Trashed copy is not inside the Trash"))
-                continue
-            }
-            guard let targetID = entry.targetID,
-                  let target = CleanupTargetRegistry.all.first(where: { $0.id == targetID }) else {
-                failures.append((entry.path, "No cleanup target recorded for this entry"))
-                continue
-            }
-            if case .failure(let error) = validator.validateRestoreDestination(entry.path, for: target) {
-                failures.append((entry.path, String(describing: error)))
-                continue
-            }
-            let dest = URL(fileURLWithPath: entry.path)
             do {
-                try fileManager.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try fileManager.moveItem(at: URL(fileURLWithPath: trashed), to: dest)
+                guard let source = entry.trashedPath, holdingArea.contains(source) || isInsideTrash(source) else {
+                    throw SafetyError.invalidPath(entry.trashedPath ?? entry.path)
+                }
+                guard let id = entry.targetID, let target = CleanupTargetRegistry.target(id: id) else {
+                    throw SafetyError.pathNotInAllowlist(entry.path)
+                }
+                let scope = scopes[id] ?? validator.restoreScope(for: target)
+                scopes[id] = scope
+                try validator.validate(entry.path, in: scope).get()
+
+                let parent = (entry.path as NSString).deletingLastPathComponent
+                try fileManager.createDirectory(atPath: parent, withIntermediateDirectories: true)
+                if holdingArea.contains(source) {
+                    try holdingArea.restore(source, to: entry.path)
+                } else {
+                    try fileManager.moveItem(atPath: source, toPath: entry.path)
+                }
                 restored += 1
             } catch {
-                failures.append((entry.path, error.localizedDescription))
+                failures.append((entry.path, Self.reason(error)))
             }
         }
         return RestoreResult(restoredCount: restored, failures: failures)
     }
 
-    /// Permanently remove trashed items (reclaims space once the undo window closes).
-    ///
-    /// Guarded to the user's Trash so a crafted entry can never make this delete a path
-    /// outside the Trash. Returns the count permanently removed.
+    /// Delete the items waiting in the holding folder for good, which is when their space
+    /// comes back. Items in the Trash are never touched: those are the user's to empty.
     @discardableResult
     public func purge(_ entries: [DeletionEntry]) -> Int {
-        var purged = 0
-        for entry in entries {
-            guard let trashed = entry.trashedPath, isInsideTrash(trashed) else { continue }
-            if (try? fileManager.removeItem(at: URL(fileURLWithPath: trashed))) != nil {
-                purged += 1
-            }
+        entries.reduce(0) { count, entry in
+            guard let parked = entry.trashedPath, holdingArea.contains(parked),
+                  (try? holdingArea.remove(parked)) != nil else { return count }
+            return count + 1
         }
-        return purged
     }
 
-    /// True only when `path` is the user's Trash or a descendant of it. Dusty operates on the
-    /// boot volume, where `trashItem` lands files in `~/.Trash`, so that is the trusted boundary.
+    /// Finish the cleans of an earlier run that quit while they could still be undone.
+    public func purgeLeftovers() {
+        holdingArea.removeAll()
+    }
+
     private func isInsideTrash(_ path: String) -> Bool {
-        let trash = (homeDirectory.path as NSString).appendingPathComponent(".Trash")
-        let standardized = (path as NSString).standardizingPath
-        return standardized == trash || standardized.hasPrefix(trash + "/")
+        // The Trash reports its items by their real location.
+        let path = Paths.standardized(path)
+        guard !path.split(separator: "/").contains("..") else { return false }
+        let trash = homeDirectory.path + "/.Trash"
+        return path.hasPrefix(trash + "/") || path.hasPrefix(Paths.resolved(trash) + "/")
     }
 
     // MARK: - External commands
 
-    private struct CommandResult {
-        let bytes: Int64
-        let entries: [DeletionEntry]
-        let error: String?
+    private struct CommandError: LocalizedError {
+        let errorDescription: String?
     }
 
-    private func runSimctlDelete(udid: String) throws {
-        guard let result = ProcessRunner.run("/usr/bin/xcrun", arguments: ["simctl", "delete", udid], timeout: 120) else {
-            throw NSError(domain: "Dusty.simctl", code: -1,
-                          userInfo: [NSLocalizedDescriptionKey: "simctl delete timed out or could not launch"])
+    private func runCommand(_ action: CleanupAction, item: ResolvedPath, dryRun: Bool) throws -> DeletionEntry {
+        var bytes = item.estimatedBytes
+        let command: String
+        switch action {
+        case .simctlDeleteUnavailable:
+            command = "simctl delete unavailable"
+            if !dryRun { try runSimctl(["delete", "unavailable"], timeout: 300) }
+        case .tmutilDeleteSnapshot:
+            command = "tmutil deletelocalsnapshots \(item.path)"
+            if !dryRun, !TimeMachineSnapshotHelper.deleteSnapshot(dateToken: item.path) {
+                throw CommandError(errorDescription: "Snapshot \(item.path) could not be removed")
+            }
+        case .dockerPrune:
+            command = "docker system prune -af"
+            if !dryRun { bytes = try runDockerPrune() }
+        case .files, .simctlDeleteDevice:
+            throw SafetyError.invalidPath(item.path)
         }
-        guard result.status == 0 else {
-            let err = result.stderr.isEmpty ? "simctl delete failed" : result.stderr
-            throw NSError(domain: "Dusty.simctl", code: Int(result.status),
-                          userInfo: [NSLocalizedDescriptionKey: err.trimmingCharacters(in: .whitespacesAndNewlines)])
-        }
+        return DeletionEntry(path: command, bytes: bytes, movedToTrash: false, dryRun: dryRun)
     }
 
-    private func runSimctlDeleteUnavailable(dryRun: Bool) -> CommandResult {
-        if dryRun {
-            return CommandResult(bytes: 0, entries: [
-                DeletionEntry(path: "simctl delete unavailable", bytes: 0, movedToTrash: false, dryRun: true)
-            ], error: nil)
+    private func runSimctl(_ arguments: [String], timeout: TimeInterval) throws {
+        guard let result = ProcessRunner.run("/usr/bin/xcrun", arguments: ["simctl"] + arguments, timeout: timeout) else {
+            throw CommandError(errorDescription: "simctl timed out or could not launch")
         }
-        guard let result = ProcessRunner.run("/usr/bin/xcrun", arguments: ["simctl", "delete", "unavailable"], timeout: 300) else {
-            return CommandResult(bytes: 0, entries: [], error: "simctl delete timed out or could not launch")
-        }
-        if result.status != 0 {
-            let err = result.stderr.isEmpty ? "simctl failed" : result.stderr
-            return CommandResult(bytes: 0, entries: [], error: err.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        let entry = DeletionEntry(path: "simctl delete unavailable", bytes: 0, movedToTrash: false, dryRun: false)
-        try? deletionLog.append(entry)
-        return CommandResult(bytes: 0, entries: [entry], error: nil)
+        guard result.status == 0 else { throw failure(of: "simctl", result) }
     }
 
-    private func runTmutilDeleteSnapshot(token: String, dryRun: Bool) -> CommandResult {
-        if dryRun {
-            return CommandResult(bytes: 0, entries: [
-                DeletionEntry(path: "tmutil deletelocalsnapshots \(token)", bytes: 0, movedToTrash: false, dryRun: true)
-            ], error: nil)
+    /// Prune unused images, build cache, stopped containers and networks. `--volumes` is
+    /// left out on purpose: anonymous volumes routinely hold real data (databases,
+    /// uploads) that cannot be downloaded again.
+    private func runDockerPrune() throws -> Int64 {
+        guard let docker = DockerCLI.path(fileManager: fileManager) else {
+            throw CommandError(errorDescription: "Docker not installed")
         }
-        guard TimeMachineSnapshotHelper.deleteSnapshot(dateToken: token) else {
-            return CommandResult(bytes: 0, entries: [], error: "Snapshot \(token) could not be removed")
-        }
-        // tmutil reports no freed bytes; the real reclaim shows in the result's free-space delta.
-        let entry = DeletionEntry(path: "tmutil deletelocalsnapshots \(token)", bytes: 0, movedToTrash: false, dryRun: false)
-        try? deletionLog.append(entry)
-        return CommandResult(bytes: 0, entries: [entry], error: nil)
-    }
-
-    private func runDockerPrune(dryRun: Bool) -> CommandResult {
-        let dockerPath = ["/opt/homebrew/bin/docker", "/usr/local/bin/docker"].first { fileManager.fileExists(atPath: $0) }
-        guard let docker = dockerPath else {
-            return CommandResult(bytes: 0, entries: [], error: "Docker not installed")
-        }
-
-        if dryRun {
-            let bytes = estimateDockerReclaimable()
-            return CommandResult(bytes: bytes, entries: [
-                DeletionEntry(path: "docker system prune", bytes: bytes, movedToTrash: false, dryRun: true)
-            ], error: nil)
-        }
-
-        // Prune unused images, build cache, stopped containers and networks. We
-        // intentionally omit `--volumes`: anonymous volumes routinely hold real
-        // data (databases, uploads, dev state) that cannot be re-downloaded.
-        // A big prune can legitimately run for minutes; a wedged daemon must not
-        // hold the clean forever, so it still gets a (generous) timeout.
+        // A big prune can legitimately run for minutes; a wedged daemon must not hold the
+        // clean forever.
         guard let result = ProcessRunner.run(docker, arguments: ["system", "prune", "-af"], timeout: 600) else {
-            return CommandResult(bytes: 0, entries: [], error: "docker prune timed out or could not launch")
+            throw CommandError(errorDescription: "docker prune timed out or could not launch")
         }
-        if result.status != 0 {
-            let err = result.stderr.isEmpty ? "docker prune failed" : result.stderr
-            return CommandResult(bytes: 0, entries: [], error: err.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        let bytes = parseDockerReclaimed(from: result.stdout)
-        let entry = DeletionEntry(path: "docker system prune", bytes: bytes, movedToTrash: false, dryRun: false)
-        try? deletionLog.append(entry)
-        return CommandResult(bytes: bytes, entries: [entry], error: nil)
+        guard result.status == 0 else { throw failure(of: "docker prune", result) }
+        return DockerCLI.parseReclaimed(result.stdout)
     }
 
-    private func estimateDockerReclaimable() -> Int64 {
-        let dockerPath = ["/opt/homebrew/bin/docker", "/usr/local/bin/docker"].first { fileManager.fileExists(atPath: $0) }
-        guard let docker = dockerPath else { return 0 }
-        // A hung daemon must not stall the scan; a short timeout just yields a 0 estimate.
-        guard let result = ProcessRunner.run(docker, arguments: ["system", "df", "--format", "{{.Reclaimable}}"], timeout: 20) else {
-            return 0
-        }
-        return parseDockerReclaimableLines(result.stdout)
-    }
-
-    private func parseDockerReclaimableLines(_ output: String) -> Int64 {
-        output.split(separator: "\n").reduce(0) { total, line in
-            total + (parseDockerSize(String(line).trimmingCharacters(in: .whitespaces)) ?? 0)
-        }
-    }
-
-    private func parseDockerReclaimed(from output: String) -> Int64 {
-        for line in output.split(separator: "\n") {
-            if line.contains("Total reclaimed space:") {
-                let parts = line.split(separator: ":", maxSplits: 1)
-                if parts.count == 2 {
-                    return parseDockerSize(String(parts[1]).trimmingCharacters(in: .whitespaces)) ?? 0
-                }
-            }
-        }
-        return 0
-    }
-
-    /// Parse a docker CLI size like "591.7MB" or "1.082TB". `{{.Reclaimable}}` appends a
-    /// percentage ("591.7MB (4%)"), so anything from the first parenthesis on is dropped.
-    /// Docker prints decimal units (go-units): kB is 1000 bytes, GB is 10^9, up to PB.
-    private func parseDockerSize(_ s: String) -> Int64? {
-        var trimmed = s.trimmingCharacters(in: .whitespaces)
-        if let paren = trimmed.firstIndex(of: "(") {
-            trimmed = String(trimmed[..<paren]).trimmingCharacters(in: .whitespaces)
-        }
-        if trimmed == "0B" || trimmed == "0" { return 0 }
-        let units: [(String, Double)] = [
-            ("PB", 1e15), ("TB", 1e12), ("GB", 1e9), ("MB", 1e6), ("KB", 1e3), ("kB", 1e3), ("B", 1)
-        ]
-        for (suffix, multiplier) in units {
-            if trimmed.hasSuffix(suffix) {
-                let num = trimmed.dropLast(suffix.count)
-                if let d = Double(num.trimmingCharacters(in: .whitespaces)) {
-                    return Int64(d * multiplier)
-                }
-            }
-        }
-        return nil
+    private func failure(of command: String, _ result: ProcessRunner.Output) -> CommandError {
+        let message = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CommandError(errorDescription: message.isEmpty ? "\(command) failed" : message)
     }
 }
 
-// MARK: - Scan progress
+// MARK: - Helpers
 
-/// Thread-safe completion counter so a bounded, concurrent scan can report monotonic
-/// progress as each target finishes (the order targets finish in is not deterministic).
-private actor ScanProgressCounter {
-    private var count = 0
-    func increment() -> Int {
-        count += 1
-        return count
+/// Carries a task's cancellation to threads that are not part of the task.
+/// `@unchecked Sendable`: the flag is guarded by `lock`.
+private final class CancellationFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock(); defer { lock.unlock() }
+        cancelled = true
     }
 }
 
-// MARK: - Test helpers
+/// `@unchecked Sendable`: the figures are guarded by `lock`.
+private final class ProgressCounter: @unchecked Sendable {
+    let total: Int
+    private let lock = NSLock()
+    private var completed = 0
+    private var bytes: Int64 = 0
+
+    init(total: Int) { self.total = total }
+
+    func add(_ found: Int64) -> (completed: Int, bytes: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        completed += 1
+        bytes += found
+        return (completed, bytes)
+    }
+}
 
 extension CleanerEngine {
     public func validatePath(_ path: String, for target: CleanupTarget) -> Result<Void, SafetyError> {
@@ -692,11 +527,6 @@ extension CleanerEngine {
 
     public func expandPath(_ template: String) -> String {
         validator.expandPath(template)
-    }
-
-    /// Exposes the private Docker size parser for unit testing.
-    public func parseDockerSizeForTesting(_ s: String) -> Int64? {
-        parseDockerSize(s)
     }
 }
 
@@ -709,6 +539,7 @@ extension SafetyError: CustomStringConvertible {
         case .outsideBootVolume(let p): return "Outside boot volume: \(p)"
         case .pathTraversal(let p): return "Path traversal: \(p)"
         case .invalidPath(let p): return "Invalid path: \(p)"
+        case .inUse(let p, let program): return "In use by \(program): \(p)"
         }
     }
 }

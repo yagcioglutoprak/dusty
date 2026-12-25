@@ -1,67 +1,64 @@
 import Foundation
 
 enum SimulatorHelper {
-    /// UDIDs of simulators currently booted.
-    static func bootedDeviceUDIDs(fileManager: FileManager = .default) -> Set<String> {
-        guard let output = runSimctl(arguments: ["list", "devices", "booted"]) else { return [] }
-        return parseUDIDs(from: output)
+    struct Device: Sendable, Equatable {
+        let udid: String
+        let name: String
+        let isBooted: Bool
+        let isAvailable: Bool
+        let lastBooted: Date?
     }
 
-    /// Device folder paths for shutdown simulators (excludes booted).
-    static func unusedDevicePaths(basePath: String, fileManager: FileManager = .default) -> [(path: String, name: String)] {
-        let booted = bootedDeviceUDIDs(fileManager: fileManager)
-        guard let uuids = try? fileManager.contentsOfDirectory(atPath: basePath) else { return [] }
-
-        var nameByUDID: [String: String] = [:]
-        if let json = runSimctl(arguments: ["list", "devices", "-j"]),
-           let data = json.data(using: .utf8),
-           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let devices = parsed["devices"] as? [String: Any] {
-            for (_, runtimeDevices) in devices {
-                guard let list = runtimeDevices as? [[String: Any]] else { continue }
-                for device in list {
-                    if let udid = device["udid"] as? String,
-                       let name = device["name"] as? String {
-                        nameByUDID[udid] = name
-                    }
-                }
-            }
-        }
-
-        return uuids.compactMap { udid -> (String, String)? in
-            guard udid.count >= 32, !booted.contains(udid) else { return nil }
-            let path = (basePath as NSString).appendingPathComponent(udid)
-            var isDir: ObjCBool = false
-            guard fileManager.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { return nil }
-            let name = nameByUDID[udid] ?? udid
-            return (path, "\(name) (\(udid.prefix(8))…)")
+    /// Simulators that are not running, as folders under `base`. When `simctl` does not
+    /// answer, nothing is offered: without it Dusty cannot tell which ones are running.
+    static func unusedDevices(
+        in base: String,
+        fileManager: FileManager = .default
+    ) -> [(path: String, device: Device)] {
+        guard fileManager.isRealDirectory(base) else { return [] }
+        return devices().filter { !$0.isBooted && $0.isAvailable }.compactMap { device in
+            let path = base + "/" + device.udid
+            return fileManager.isRealDirectory(path) ? (path, device) : nil
         }
     }
 
     static func unavailableDeviceUDIDs() -> [String] {
-        guard let output = runSimctl(arguments: ["list", "devices", "unavailable"]) else { return [] }
-        return Array(parseUDIDs(from: output))
+        devices().filter { !$0.isAvailable }.map(\.udid)
     }
 
-    static func unavailableDeviceCount() -> Int {
-        unavailableDeviceUDIDs().count
-    }
-
-    private static func runSimctl(arguments: [String]) -> String? {
+    private static func devices() -> [Device] {
         // simctl can stall when CoreSimulatorService is wedged; a listing query
         // should never hold a scan hostage, so it gets a hard timeout.
-        guard let result = ProcessRunner.run("/usr/bin/xcrun", arguments: ["simctl"] + arguments, timeout: 30),
-              result.status == 0 else { return nil }
-        return result.stdout
+        guard let result = ProcessRunner.run("/usr/bin/xcrun", arguments: ["simctl", "list", "devices", "-j"], timeout: 30),
+              result.status == 0 else { return [] }
+        return parse(Data(result.stdout.utf8))
     }
 
-    private static func parseUDIDs(from output: String) -> Set<String> {
-        let pattern = "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let range = NSRange(output.startIndex..., in: output)
-        return Set(regex.matches(in: output, range: range).compactMap { match in
-            guard let r = Range(match.range, in: output) else { return nil }
-            return String(output[r])
-        })
+    static func parse(_ json: Data) -> [Device] {
+        guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+              let runtimes = root["devices"] as? [String: [[String: Any]]] else { return [] }
+        let dates = ISO8601DateFormatter()
+        return runtimes.flatMap { runtime, list in
+            list.compactMap { entry -> Device? in
+                guard let udid = entry["udid"] as? String, UUID(uuidString: udid) != nil else { return nil }
+                let name = entry["name"] as? String ?? udid
+                return Device(
+                    udid: udid,
+                    name: [name, systemName(runtime)].compactMap { $0 }.joined(separator: ", "),
+                    isBooted: (entry["state"] as? String) != "Shutdown",
+                    isAvailable: entry["isAvailable"] as? Bool ?? true,
+                    lastBooted: (entry["lastBootedAt"] as? String).flatMap(dates.date(from:))
+                )
+            }
+        }
+        .sorted { $0.udid < $1.udid }
+    }
+
+    /// `com.apple.CoreSimulator.SimRuntime.iOS-26-1` -> `iOS 26.1`
+    private static func systemName(_ runtime: String) -> String? {
+        guard let last = runtime.split(separator: ".").last else { return nil }
+        let parts = last.split(separator: "-")
+        guard parts.count > 1 else { return nil }
+        return parts[0] + " " + parts.dropFirst().joined(separator: ".")
     }
 }

@@ -29,7 +29,7 @@ final class SmartAdvisorTests: XCTestCase {
     private func advisor() -> SmartAdvisor {
         SmartAdvisor(
             fileManager: fileManager,
-            applicationsDirectory: applications.path,
+            applicationsDirectories: [applications.path],
             binaryDirectories: [binDir.path]
         )
     }
@@ -116,20 +116,11 @@ final class SmartAdvisorTests: XCTestCase {
         XCTAssertTrue(advisor().advisories(for: scan([result]), now: now).isEmpty)
     }
 
-    func testDeepRecentFileKillsAShallowStaleAdvisory() throws {
-        // The root dir looks 120 days old, but a file deep inside was written
-        // yesterday. The bounded walk must find it and stay quiet.
-        let result = try scanResult(targetID: "gradle-cache", bytes: 3 * gigabyte, ageDays: 120)
-        let root = URL(fileURLWithPath: result.resolvedPaths[0].path)
-        let deep = root.appendingPathComponent("modules/files/recent.bin")
-        try fileManager.createDirectory(at: deep.deletingLastPathComponent(), withIntermediateDirectories: true)
-        fileManager.createFile(atPath: deep.path, contents: Data())
-        try fileManager.setAttributes(
-            [.modificationDate: now.addingTimeInterval(-86400)], ofItemAtPath: deep.path)
-        // Restore the old-looking root mtime that creating subdirs just bumped.
-        try fileManager.setAttributes(
-            [.modificationDate: now.addingTimeInterval(-120 * 86400)], ofItemAtPath: root.path)
-
+    func testOneRecentItemKeepsTheWholeTargetQuiet() throws {
+        let old = try scanResult(targetID: "gradle-cache", bytes: 3 * gigabyte, ageDays: 120)
+        let recent = ResolvedPath(path: "/recent", displayName: "recent", targetID: "gradle-cache",
+                                  estimatedBytes: 1, lastModified: now.addingTimeInterval(-86400))
+        let result = TargetScanResult(target: old.target, resolvedPaths: old.resolvedPaths + [recent])
         XCTAssertTrue(advisor().advisories(for: scan([result]), now: now).isEmpty)
     }
 

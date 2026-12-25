@@ -32,18 +32,18 @@ final class EngineHardeningTests: XCTestCase {
         return CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
-            deletionLog: logStore
+            deletionLog: logStore,
+            homeDirectory: tempHome,
+            usage: { .none }
         )
     }
 
     // MARK: - P0: Empty Trash always permanent
 
     func testBypassesTrashForcesPermanentDeleteEvenUnderSafeUndo() async throws {
-        // Under Safe-undo, effectiveMoveToTrash is true...
-        let options = CleanerOptions(cleanupLevel: .safe, trashForUndo: true)
-        XCTAssertTrue(options.effectiveMoveToTrash, "Precondition: Safe-undo would otherwise move to Trash")
+        let options = CleanerOptions(disposal: .undoable(trashIrreplaceable: true))
 
         let trashTarget = CleanupTarget(
             id: "test-trash",
@@ -52,7 +52,6 @@ final class EngineHardeningTests: XCTestCase {
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
             deletesContentsNotDirectory: true,
-            regenerates: true,
             bypassesTrash: true
         )
 
@@ -67,7 +66,7 @@ final class EngineHardeningTests: XCTestCase {
 
         XCTAssertFalse(fileManager.fileExists(atPath: item.path), "Item must be permanently deleted")
         XCTAssertEqual(result.entries.count, 1)
-        XCTAssertFalse(result.entries[0].movedToTrash, "bypassesTrash must override effectiveMoveToTrash")
+        XCTAssertFalse(result.entries[0].movedToTrash, "bypassesTrash must override the undo window")
         XCTAssertNil(result.entries[0].trashedPath, "Permanent delete must not record a trashed path")
         XCTAssertGreaterThan(result.bytesFreed, 0)
     }
@@ -109,8 +108,7 @@ final class EngineHardeningTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches/relocated"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
         let validator = SafetyValidator(fileManager: fileManager, homeDirectory: tempHome, bootVolumeURL: tempHome, allowedTargets: [target])
 
@@ -175,8 +173,13 @@ final class EngineHardeningTests: XCTestCase {
 
     // MARK: - Docker size parsing
 
+    func testDockerVolumesAreNotPromised() {
+        // `docker system prune` leaves volumes alone, so their size must not be offered.
+        let output = "Images\t1.2GB (40%)\nContainers\t0B (0%)\nLocal Volumes\t9GB (100%)\nBuild Cache\t300MB\n"
+        XCTAssertEqual(DockerCLI.parseReclaimable(output), 1_500_000_000)
+    }
+
     func testParseDockerSizeVariants() {
-        let engine = makeEngine(allowing: CleanupTargetRegistry.all)
         // Docker prints decimal (go-units) sizes: kB = 1000, GB = 10^9.
         let cases: [(String, Int64?)] = [
             ("0B", 0),
@@ -198,7 +201,7 @@ final class EngineHardeningTests: XCTestCase {
             ("", nil),
         ]
         for (input, expected) in cases {
-            XCTAssertEqual(engine.parseDockerSizeForTesting(input), expected, "parseDockerSize(\(input))")
+            XCTAssertEqual(DockerCLI.parseSize(input), expected, "parseDockerSize(\(input))")
         }
     }
 }

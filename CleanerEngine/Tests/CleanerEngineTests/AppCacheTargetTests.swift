@@ -31,63 +31,64 @@ final class AppCacheTargetTests: XCTestCase {
         tempHome.appendingPathComponent("Library/Application Support/\(relative)").path
     }
 
-    private let appCacheIDs = [
-        "discord-cache", "spotify-cache", "vscode-cache", "slack-cache",
-        "cursor-cache", "signal-cache", "obsidian-cache", "notion-cache",
-    ]
-
-    func testAppCacheTargetsAreSafeRegeneratingAndAppClosedGated() {
-        for id in appCacheIDs {
-            let t = target(id)
-            XCTAssertEqual(t.level, .safe, "\(id) must be a Safe target")
-            XCTAssertTrue(t.deletesContentsNotDirectory, "\(id) clears cache contents, keeps the dir")
-            XCTAssertTrue(t.regenerates, "\(id) regenerates")
-            XCTAssertNotNil(t.requiresAppClosed, "\(id) must be gated on the app being closed")
-            XCTAssertNotNil(t.requiresAppBundleID, "\(id) must carry a bundle id for running-app detection")
-            XCTAssertFalse(t.pathTemplates.isEmpty, "\(id) must declare cache subpaths")
+    private func makeFolders(_ names: [String]) throws {
+        for name in names {
+            try fileManager.createDirectory(atPath: appSupport(name), withIntermediateDirectories: true)
+            try Data(count: 64).write(to: URL(fileURLWithPath: appSupport(name + "/data_0")))
         }
     }
 
-    func testEveryCacheSubpathValidatesAndStaysUnderApplicationSupport() throws {
-        for id in appCacheIDs {
+    func testAnyChromiumAppIsFoundByItsLayout() throws {
+        try makeFolders(["Postman/Code Cache", "Postman/GPUCache", "Postman/Cache", "Postman/Local Storage"])
+        let t = target("desktop-app-caches")
+        XCTAssertEqual(Set(validator(for: t).resolveAllowlistedPaths(for: t)), [
+            appSupport("Postman/Cache"), appSupport("Postman/Code Cache"), appSupport("Postman/GPUCache"),
+        ])
+    }
+
+    func testAFolderCalledCacheIsNotEnough() throws {
+        // Somebody's own app that keeps real files in "Cache", without Chromium's folders.
+        try makeFolders(["Notes App/Cache", "Notes App/GPUCache"])
+        let t = target("desktop-app-caches")
+        XCTAssertTrue(validator(for: t).resolveAllowlistedPaths(for: t).isEmpty)
+    }
+
+    func testAppFolderAndRealDataNeverValidate() throws {
+        try makeFolders(["Slack/Code Cache", "Slack/GPUCache", "Slack/Local Storage", "Slack/IndexedDB",
+                         "Slack/Service Worker/CacheStorage", "Notion/Code Cache", "Notion/GPUCache",
+                         "Notion/Service Worker/CacheStorage"])
+        let t = target("desktop-app-caches")
+        let v = validator(for: t)
+        XCTAssertNil(v.validateDeletionPath(appSupport("Slack/Code Cache"), for: t).error)
+        XCTAssertNil(v.validateDeletionPath(appSupport("Slack/Service Worker/CacheStorage"), for: t).error)
+        for path in ["", "Slack", "Slack/Local Storage", "Slack/IndexedDB", "Slack/Service Worker", "Notion",
+                     "Notion/Service Worker/CacheStorage"] {
+            XCTAssertNotNil(v.validateDeletionPath(appSupport(path), for: t).error, "\(path) must be blocked")
+        }
+    }
+
+    func testACleanedAppCacheCanBePutBack() throws {
+        // Both folders that identify the app are gone after a clean.
+        try fileManager.createDirectory(atPath: appSupport("Slack/Local Storage"), withIntermediateDirectories: true)
+        let t = target("desktop-app-caches")
+        let v = validator(for: t)
+        XCTAssertNil(v.validateRestoreDestination(appSupport("Slack/Code Cache"), for: t).error)
+        XCTAssertNotNil(v.validateRestoreDestination(appSupport("Slack/Local Storage/x"), for: t).error)
+        XCTAssertNotNil(v.validateRestoreDestination(appSupport("Slack"), for: t).error)
+    }
+
+    func testNamedAppCachesStayInsideTheirFolder() throws {
+        for id in ["spotify-cache", "zoom-updates"] {
             let t = target(id)
             let v = validator(for: t)
-            for template in t.pathTemplates {
-                let path = v.expandPath(template)
-                XCTAssertTrue(path.contains("/Library/Application Support/"), "\(id) subpath should be under Application Support")
-                XCTAssertNil(v.validateDeletionPath(path, for: t).error, "Cache root \(path) must validate")
-                // A child inside the cache dir must also validate (this is what delete walks).
-                let child = (path as NSString).appendingPathComponent("blob.bin")
-                XCTAssertNil(v.validateDeletionPath(child, for: t).error, "Cache child \(child) must validate")
-            }
+            let root = v.expandPath(t.pathTemplates[0])
+            XCTAssertNil(v.validateDeletionPath(root + "/blob.bin", for: t).error)
+            XCTAssertNotNil(v.validateDeletionPath((root as NSString).deletingLastPathComponent, for: t).error)
         }
     }
 
-    func testAppOwnFolderAndNonCacheSiblingsAreBlocked() throws {
-        // Discord: the whole app folder and a real-data sibling must never validate.
-        let discord = target("discord-cache")
-        let v = validator(for: discord)
-        XCTAssertNotNil(v.validateDeletionPath(appSupport("discord"), for: discord).error,
-                        "The app's whole Application Support folder must be blocked")
-        XCTAssertNotNil(v.validateDeletionPath(appSupport("discord/Local Storage"), for: discord).error,
-                        "A non-cache sibling holding real data must be blocked")
-        XCTAssertNotNil(v.validateDeletionPath(appSupport(""), for: discord).error,
-                        "Application Support itself must be blocked")
-
-        // Notion: same property. The app folder holds real workspace data.
-        let notion = target("notion-cache")
-        let nv = validator(for: notion)
-        XCTAssertNotNil(nv.validateDeletionPath(appSupport("Notion"), for: notion).error,
-                        "Notion's whole Application Support folder must be blocked")
-        XCTAssertNotNil(nv.validateDeletionPath(appSupport("Notion/Local Storage"), for: notion).error,
-                        "A non-cache Notion sibling holding real data must be blocked")
-    }
-
-    func testAppCacheTargetsLiveInTheSafeLevelRegistry() {
-        let safeIDs = Set(CleanupTargetRegistry.level1.map(\.id))
-        for id in appCacheIDs {
-            XCTAssertTrue(safeIDs.contains(id), "\(id) must be registered in level1 (Safe)")
-        }
+    func testSpotifyDownloadsAreNeverTickedForYou() {
+        XCTAssertTrue(target("spotify-cache").needsUserSelection, "The folder also holds songs saved for offline")
     }
 
     // MARK: - Derived Application Support exemptions
@@ -101,8 +102,7 @@ final class AppCacheTargetTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Application Support/NewApp/Cache"],
             category: "App Cache",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
         let v = validator(for: newApp)
         let cache = appSupport("NewApp/Cache")
@@ -131,7 +131,7 @@ final class AppCacheTargetTests: XCTestCase {
         let t = target("xdg-cache")
         XCTAssertEqual(t.level, .developer)
         XCTAssertTrue(t.deletesContentsNotDirectory, "Clears contents, keeps ~/.cache itself")
-        XCTAssertTrue(t.regenerates)
+        XCTAssertEqual(t.comeback, .download)
         XCTAssertEqual(t.pathTemplates, ["~/.cache"])
         XCTAssertTrue(CleanupTargetRegistry.level2.contains { $0.id == "xdg-cache" })
     }

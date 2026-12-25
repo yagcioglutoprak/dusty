@@ -22,14 +22,15 @@ final class LocalizationTests: XCTestCase {
         XCTAssertNotNil(L10n.resourceBundle.path(forResource: "en", ofType: "lproj"))
     }
 
-    /// Every registry target has a name in every language.
+    /// Every registry target has a name and an explanation in every language.
     func testEveryTargetIsTranslatedInEveryLocale() throws {
         for locale in Self.locales {
             let bundle = try table(for: locale)
             for target in CleanupTargetRegistry.all {
-                let key = "target.\(target.id)"
-                let value = bundle.localizedString(forKey: key, value: "MISSING", table: nil)
-                XCTAssertNotEqual(value, "MISSING", "\(locale) is missing \(key)")
+                for key in ["target.\(target.id)", "about.\(target.id)"] {
+                    let value = bundle.localizedString(forKey: key, value: "MISSING", table: nil)
+                    XCTAssertNotEqual(value, "MISSING", "\(locale) is missing \(key)")
+                }
             }
         }
     }
@@ -60,6 +61,7 @@ final class LocalizationTests: XCTestCase {
         let formatKeys = [
             "advisory.orphan.detail",
             "advisory.stale.detail",
+            "skip.inUse",
             "format.gbFree",
             "format.mbFree"
         ]
@@ -80,7 +82,7 @@ final class LocalizationTests: XCTestCase {
             let bundle = try table(for: locale)
             XCTAssertNotEqual(
                 bundle.localizedString(forKey: "level.safe.title", value: "", table: nil),
-                "Level 1: Safe",
+                "Safe to clean",
                 "\(locale) still has the English level title"
             )
         }

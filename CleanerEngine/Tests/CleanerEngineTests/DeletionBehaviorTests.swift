@@ -19,8 +19,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
 
         let validator = SafetyValidator(
@@ -33,9 +32,11 @@ final class DeletionBehaviorTests: XCTestCase {
         engine = CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager),
+            sizeCalculator: SizeCalculator(),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
-            deletionLog: logStore
+            deletionLog: logStore,
+            homeDirectory: tempHome,
+            usage: { .none }
         )
     }
 
@@ -58,8 +59,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
 
         let resolved = ResolvedPath(
@@ -89,8 +89,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: false,
-            regenerates: true
+            deletesContentsNotDirectory: false
         )
 
         let resolved = ResolvedPath(path: cacheRoot.path, displayName: cacheRoot.path, targetID: target.id, isSelected: true)
@@ -117,8 +116,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: false,
-            regenerates: true
+            deletesContentsNotDirectory: false
         )
 
         let resolved = ResolvedPath(path: link.path, displayName: link.path, targetID: target.id, isSelected: true)
@@ -145,8 +143,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
 
         let resolved = ResolvedPath(path: item.path, displayName: "small.bin", targetID: target.id, estimatedBytes: 5000, isSelected: true)
@@ -169,8 +166,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
 
         let resolved = ResolvedPath(path: item.path, displayName: "unmeasured.bin", targetID: target.id, isSelected: true)
@@ -184,12 +180,11 @@ final class DeletionBehaviorTests: XCTestCase {
         let cacheRoot = tempHome.appendingPathComponent("Library/Caches")
         try fileManager.createDirectory(at: cacheRoot, withIntermediateDirectories: true)
 
-        // A read-only directory whose contents cannot be unlinked.
+        // Finder's "Locked" checkbox: nobody can delete it until it is unlocked.
         let locked = cacheRoot.appendingPathComponent("a-locked")
         try fileManager.createDirectory(at: locked, withIntermediateDirectories: true)
-        try Data(count: 8).write(to: locked.appendingPathComponent("pin.bin"))
-        try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
-        defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        try fileManager.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        defer { try? fileManager.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
 
         let junk = cacheRoot.appendingPathComponent("b-junk")
         try fileManager.createDirectory(at: junk, withIntermediateDirectories: true)
@@ -201,8 +196,7 @@ final class DeletionBehaviorTests: XCTestCase {
             level: .safe,
             pathTemplates: ["~/Library/Caches"],
             category: "Test",
-            deletesContentsNotDirectory: true,
-            regenerates: true
+            deletesContentsNotDirectory: true
         )
 
         // Passing the allowlist root itself exercises the directory-contents path.

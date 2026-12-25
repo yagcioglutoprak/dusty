@@ -27,7 +27,7 @@ final class SizeCacheTests: XCTestCase {
 
     private func makeCalculator(ttl: TimeInterval = 3600) -> SizeCalculator {
         let cache = SizeCache(ttl: ttl, now: { [weak self] in self?.clock ?? Date() })
-        return SizeCalculator(fileManager: fileManager, cache: cache)
+        return SizeCalculator(cache: cache)
     }
 
     /// Write `bytes` to `dir/payload.bin`, then force the directory's modification date
@@ -45,13 +45,13 @@ final class SizeCacheTests: XCTestCase {
         try writePayload(1024, into: tempDir, pinnedMtime: pinned)
         let calc = makeCalculator()
 
-        let first = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let first = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         XCTAssertGreaterThan(first, 0)
 
         // Grow the file but keep the directory's mtime pinned: a cached read must NOT see it.
         try writePayload(64 * 1024, into: tempDir, pinnedMtime: pinned)
 
-        let cached = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let cached = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         XCTAssertEqual(cached, first, "Cached read must return the recorded size while dir mtime is unchanged")
     }
 
@@ -60,10 +60,10 @@ final class SizeCacheTests: XCTestCase {
         try writePayload(1024, into: tempDir, pinnedMtime: pinned)
         let calc = makeCalculator()
 
-        let first = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let first = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         try writePayload(64 * 1024, into: tempDir, pinnedMtime: pinned)
 
-        let fresh = calc.allocatedSize(at: tempDir.path, policy: .fresh)
+        let fresh = calc.reclaimableSize(at: tempDir.path, policy: .fresh)
         XCTAssertGreaterThan(fresh, first, "Fresh read must always re-walk and see the larger size")
     }
 
@@ -71,12 +71,12 @@ final class SizeCacheTests: XCTestCase {
         try writePayload(1024, into: tempDir, pinnedMtime: Date(timeIntervalSince1970: 500_000))
         let calc = makeCalculator()
 
-        let first = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let first = calc.reclaimableSize(at: tempDir.path, policy: .cached)
 
         // Grow the file AND advance the directory's mtime: cache must invalidate.
         try writePayload(64 * 1024, into: tempDir, pinnedMtime: Date(timeIntervalSince1970: 600_000))
 
-        let recomputed = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let recomputed = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         XCTAssertGreaterThan(recomputed, first, "A changed dir mtime must force a re-walk")
     }
 
@@ -85,13 +85,13 @@ final class SizeCacheTests: XCTestCase {
         try writePayload(1024, into: tempDir, pinnedMtime: pinned)
         let calc = makeCalculator(ttl: 3600)
 
-        let first = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let first = calc.reclaimableSize(at: tempDir.path, policy: .cached)
 
         // Same dir mtime, but grow the payload and let the TTL elapse.
         try writePayload(64 * 1024, into: tempDir, pinnedMtime: pinned)
         clock = clock.addingTimeInterval(3601)
 
-        let recomputed = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let recomputed = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         XCTAssertGreaterThan(recomputed, first, "An expired TTL must force a re-walk even when mtime is unchanged")
     }
 
@@ -99,11 +99,11 @@ final class SizeCacheTests: XCTestCase {
         let pinned = Date(timeIntervalSince1970: 500_000)
         try writePayload(1024, into: tempDir, pinnedMtime: pinned)
         // No cache injected: every read re-walks regardless of policy.
-        let calc = SizeCalculator(fileManager: fileManager)
+        let calc = SizeCalculator()
 
-        let first = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let first = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         try writePayload(64 * 1024, into: tempDir, pinnedMtime: pinned)
-        let second = calc.allocatedSize(at: tempDir.path, policy: .cached)
+        let second = calc.reclaimableSize(at: tempDir.path, policy: .cached)
         XCTAssertGreaterThan(second, first, "With no cache, even a cached-policy read must re-walk")
     }
 }

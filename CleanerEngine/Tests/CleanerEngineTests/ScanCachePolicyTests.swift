@@ -30,9 +30,12 @@ final class ScanCachePolicyTests: XCTestCase {
         return CleanerEngine(
             fileManager: fileManager,
             validator: validator,
-            sizeCalculator: SizeCalculator(fileManager: fileManager, cache: cache),
+            sizeCalculator: SizeCalculator(cache: cache),
             diskMonitor: DiskSpaceMonitor(fileManager: fileManager),
-            deletionLog: InMemoryDeletionLogStore()
+            deletionLog: InMemoryDeletionLogStore(),
+            homeDirectory: tempHome,
+            usage: { .none },
+            asksOtherTools: false
         )
     }
 

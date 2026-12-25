@@ -7,7 +7,7 @@ import CleanerEngine
 // requires a manual pick for (installers, archives, simulators, Docker, models)
 // are never touched from here.
 
-let cliVersion = "2.1.0"
+let cliVersion = "3.0.0"
 
 // MARK: - Output helpers
 
@@ -42,13 +42,17 @@ dusty \(cliVersion) - macOS disk cleaner (allowlist-only, shows every path)
 USAGE
   dusty scan    [--level safe|developer|deep|all] [--json]
   dusty clean   [--level safe|developer|deep] [--dry-run] [--trash] [--yes] [--json]
+  dusty free    <amount> [--dry-run] [--trash] [--yes] [--json]
   dusty targets [--json]
   dusty memory  [--top N] [--json]
   dusty version
 
 COMMANDS
   scan      Measure reclaimable space (default: all levels). Deletes nothing.
-  clean     Delete the auto-safe items at one level (default: safe).
+  clean     Delete the ticked items at one level (default: safe).
+            Prints the plan and exits unless --yes is given.
+  free      Make room: "dusty free 20GB" picks what you will miss least, starting
+            with what apps fill again on their own, and stops at 20 GB.
             Prints the plan and exits unless --yes is given.
   targets   List every cleanup target in the allowlist.
   memory    Show memory use, pressure, and the apps holding the most (default
@@ -62,31 +66,12 @@ OPTIONS
   --top N        memory: how many apps to list
   --json         Machine-readable output
 
-Items the app gates behind a manual pick (old installers, Xcode archives,
-simulators, Docker prune, Ollama models) are never cleaned from the CLI.
-Targets whose app is currently open are skipped automatically.
+Sizes are what the disk gets back, not what a folder looks like: storage shared
+with files that stay is not counted.
+Items that need a manual pick in the app (installers, Xcode archives, simulators,
+Docker, AI models) are never cleaned from here. Files a running program has open
+are skipped.
 """
-
-// MARK: - Running-app gate (same rule as the menu bar app)
-
-func isAppRunning(name: String?, bundleID: String?) -> Bool {
-    let apps = NSWorkspace.shared.runningApplications
-    if let id = bundleID, apps.contains(where: { $0.bundleIdentifier == id }) { return true }
-    if let name {
-        return apps.contains { $0.localizedName?.localizedCaseInsensitiveCompare(name) == .orderedSame }
-    }
-    return false
-}
-
-func blockedTargetIDs(in result: LevelScanResult) -> Set<String> {
-    Set(result.targetResults.compactMap { tr in
-        let t = tr.target
-        guard t.requiresAppClosed != nil || t.requiresAppBundleID != nil,
-              isAppRunning(name: t.requiresAppClosed, bundleID: t.requiresAppBundleID)
-        else { return nil }
-        return tr.id
-    })
-}
 
 // MARK: - JSON shapes
 
@@ -95,9 +80,11 @@ struct TargetJSON: Encodable {
     let name: String
     let category: String
     let bytes: Int64
+    let onDiskBytes: Int64
     let items: Int
     let autoSelected: Bool
-    let skippedAppOpen: Bool
+    /// Programs that keep part of this target busy.
+    let inUseBy: [String]
 }
 
 struct LevelJSON: Encodable {
@@ -119,7 +106,8 @@ struct SkippedJSON: Encodable {
 }
 
 struct CleanJSON: Encodable {
-    let level: String
+    /// The level cleaned, or nil for `dusty free`.
+    let level: String?
     let dryRun: Bool
     let movedToTrash: Bool
     let deletedItems: Int
@@ -127,126 +115,160 @@ struct CleanJSON: Encodable {
     let freeSpaceBefore: Int64
     let freeSpaceAfter: Int64
     let skipped: [SkippedJSON]
-    let skippedOpenApps: [String]
+    let inUseBy: [String]
 }
 
 // MARK: - Scan
 
-func runScan(engine: CleanerEngine, levels: Set<CleanupLevel>, json: Bool) async -> Int32 {
-    let showProgress = !json && isatty(fileno(stderr)) != 0
-    let result = await engine.scan(levels: levels) { progress in
-        if showProgress {
-            FileHandle.standardError.write(Data("\r\u{1B}[KScanning \(progress.completed)/\(progress.total) \(progress.currentTargetName)".utf8))
-        }
+/// Draws scan progress on stderr when somebody is watching.
+func progressPrinter(json: Bool) -> ScanProgressHandler? {
+    guard !json, isatty(fileno(stderr)) != 0 else { return nil }
+    return { progress in
+        let count = progress.total > 0 ? "\(Int(progress.fraction * 100))%  \(formatBytes(progress.bytesFound))  " : ""
+        FileHandle.standardError.write(Data("\r\u{1B}[K\(count)\(progress.currentTargetName)".utf8))
     }
-    if showProgress {
-        FileHandle.standardError.write(Data("\r\u{1B}[K".utf8))
-    }
+}
 
-    let sortedLevels = CleanupLevel.allCases.filter { levels.contains($0) }
+func clearProgress(json: Bool) {
+    guard !json, isatty(fileno(stderr)) != 0 else { return }
+    FileHandle.standardError.write(Data("\r\u{1B}[K".utf8))
+}
+
+func column(_ text: String) -> String {
+    text.count < 10 ? text.padding(toLength: 10, withPad: " ", startingAt: 0) : text + " "
+}
+
+func plural(_ count: Int, _ noun: String) -> String {
+    "\(count) \(noun)\(count == 1 ? "" : "s")"
+}
+
+func runScan(engine: CleanerEngine, levels: Set<CleanupLevel>, json: Bool) async -> Int32 {
+    let result = await engine.scan(levels: levels, progress: progressPrinter(json: json))
+    clearProgress(json: json)
+    let found = CleanupLevel.allCases.compactMap { result.levelResults[$0] }
 
     if json {
-        let levelsJSON = sortedLevels.compactMap { level -> LevelJSON? in
-            guard let lr = result.levelResults[level] else { return nil }
-            let blocked = blockedTargetIDs(in: lr)
-            return LevelJSON(
-                level: level.rawValue,
-                name: levelName(level),
-                totalBytes: lr.totalBytes,
-                targets: lr.targetResults.filter { !$0.resolvedPaths.isEmpty }.map { tr in
-                    TargetJSON(
-                        id: tr.id,
-                        name: tr.target.displayName,
-                        category: tr.target.category,
-                        bytes: tr.totalBytes,
-                        items: tr.resolvedPaths.count,
-                        autoSelected: !tr.target.needsUserSelection,
-                        skippedAppOpen: blocked.contains(tr.id)
-                    )
-                }
-            )
-        }
-        emitJSON(ScanJSON(scannedAt: result.scannedAt, totalBytes: result.totalBytes, levels: levelsJSON))
+        emitJSON(ScanJSON(
+            scannedAt: result.scannedAt,
+            totalBytes: result.totalBytes,
+            levels: found.map { level in
+                LevelJSON(
+                    level: level.level.rawValue,
+                    name: levelName(level.level),
+                    totalBytes: level.totalBytes,
+                    targets: level.targetResults.filter { !$0.resolvedPaths.isEmpty }.map { target in
+                        TargetJSON(
+                            id: target.id,
+                            name: target.target.displayName,
+                            category: target.target.category,
+                            bytes: target.totalBytes,
+                            onDiskBytes: target.resolvedPaths.reduce(0) { $0 + $1.onDiskBytes },
+                            items: target.resolvedPaths.count,
+                            autoSelected: !target.target.needsUserSelection,
+                            inUseBy: target.usedBy
+                        )
+                    }
+                )
+            }
+        ))
         return 0
     }
 
-    for level in sortedLevels {
-        guard let lr = result.levelResults[level] else { continue }
-        let blocked = blockedTargetIDs(in: lr)
-        print("\(level.title) - \(formatBytes(lr.totalBytes))")
-        let rows = lr.targetResults.filter { !$0.resolvedPaths.isEmpty }.sorted { $0.totalBytes > $1.totalBytes }
-        for tr in rows {
-            var note = ""
-            if blocked.contains(tr.id) { note = "  (skipped: \(tr.target.requiresAppClosed ?? "app") is open)" }
-            else if tr.target.needsUserSelection { note = "  (manual pick in the app)" }
-            let size = formatBytes(tr.totalBytes).padding(toLength: 10, withPad: " ", startingAt: 0)
-            print("  \(size) \(tr.target.displayName)\(note)")
+    for level in found {
+        print("\(level.level.title) - \(formatBytes(level.totalBytes))")
+        let rows = level.targetResults.filter { !$0.resolvedPaths.isEmpty }.sorted { $0.totalBytes > $1.totalBytes }
+        for row in rows {
+            var notes: [String] = []
+            if row.target.needsUserSelection { notes.append("manual pick in the app") }
+            if !row.usedBy.isEmpty {
+                let busy = row.resolvedPaths.filter { $0.inUseBy != nil }.reduce(0) { $0 + $1.estimatedBytes }
+                notes.append("\(formatBytes(busy)) in use by \(row.usedBy.prefix(3).joined(separator: ", "))")
+            }
+            let onDisk = row.resolvedPaths.reduce(0) { $0 + $1.onDiskBytes }
+            if onDisk - row.totalBytes > 100_000_000 {
+                notes.append("\(formatBytes(onDisk)) on disk, the rest is shared with files that stay")
+            }
+            let note = notes.isEmpty ? "" : "  (" + notes.joined(separator: "; ") + ")"
+            print("  \(column(formatBytes(row.totalBytes)))\(row.target.displayName)\(note)")
         }
         if rows.isEmpty { print("  nothing found") }
         print("")
     }
-    print("Total reclaimable: \(formatBytes(result.totalBytes))")
+    print("Total: \(formatBytes(result.totalBytes))")
     return 0
 }
 
 // MARK: - Clean
 
 func runClean(engine: CleanerEngine, level: CleanupLevel, args: ParsedArgs) async -> Int32 {
-    let showProgress = !args.json && isatty(fileno(stderr)) != 0
-    let scan = await engine.scan(levels: [level]) { progress in
-        if showProgress {
-            FileHandle.standardError.write(Data("\r\u{1B}[KScanning \(progress.completed)/\(progress.total) \(progress.currentTargetName)".utf8))
-        }
-    }
-    if showProgress { FileHandle.standardError.write(Data("\r\u{1B}[K".utf8)) }
-
-    guard let levelResult = scan.levelResults[level] else {
+    let scan = await engine.scan(levels: [level], progress: progressPrinter(json: args.json))
+    clearProgress(json: args.json)
+    guard let result = scan.levelResults[level] else {
         errPrint("Scan failed for level \(levelName(level)).")
         return 1
     }
+    return await clean(
+        result.selectedPaths, scan: scan, engine: engine, args: args,
+        level: levelName(level), inUseBy: result.runningAppsToQuit)
+}
 
-    let blocked = blockedTargetIDs(in: levelResult)
-    let skippedApps = levelResult.targetResults
-        .filter { blocked.contains($0.id) && !$0.resolvedPaths.isEmpty }
-        .compactMap(\.target.requiresAppClosed)
-        .sorted()
-    // Auto-selected items only (manual-pick targets scan unselected), minus open apps.
-    let paths = levelResult.selectedPaths.filter { !blocked.contains($0.targetID) }
-    let planBytes = paths.reduce(0) { $0 + $1.estimatedBytes }
+func runFree(engine: CleanerEngine, amount: Int64, args: ParsedArgs) async -> Int32 {
+    let scan = await engine.scan(progress: progressPrinter(json: args.json))
+    clearProgress(json: args.json)
+    let plan = RoomPlanner.plan(goal: amount, in: scan)
+    let items = scan.targetResults.flatMap(\.resolvedPaths).filter { plan.picked.contains($0.id) }
+    if !args.json && !plan.isEnough {
+        print("Dusty can pick \(formatBytes(plan.pickedBytes)) on its own, \(formatBytes(plan.missingBytes)) short of \(formatBytes(amount)).")
+        if !plan.suggestions.isEmpty {
+            print("You could remove these yourself:")
+            for item in plan.suggestions { print("  \(column(formatBytes(item.estimatedBytes)))\(item.displayName)") }
+        }
+        print("")
+    }
+    return await clean(items, scan: scan, engine: engine, args: args, level: nil, inUseBy: [])
+}
 
-    if paths.isEmpty {
+func clean(
+    _ items: [ResolvedPath], scan: FullScanResult, engine: CleanerEngine, args: ParsedArgs,
+    level: String?, inUseBy: [String]
+) async -> Int32 {
+    func printBusy() {
+        if !inUseBy.isEmpty { print("Skipped what is in use by \(inUseBy.joined(separator: ", ")).") }
+    }
+    let planned = items.reduce(0) { $0 + $1.estimatedBytes }
+
+    if items.isEmpty {
         if args.json {
-            emitJSON(CleanJSON(level: levelName(level), dryRun: args.dryRun, movedToTrash: args.trash,
+            emitJSON(CleanJSON(level: level, dryRun: args.dryRun, movedToTrash: args.trash,
                                deletedItems: 0, bytesFreed: 0, freeSpaceBefore: 0, freeSpaceAfter: 0,
-                               skipped: [], skippedOpenApps: skippedApps))
+                               skipped: [], inUseBy: inUseBy))
         } else {
-            print("Nothing to clean at level \(levelName(level)).")
-            for app in skippedApps { print("Skipped \(app): quit it to clean its cache.") }
+            print("Nothing to clean.")
+            printBusy()
         }
         return 0
     }
 
     if !args.yes && !args.dryRun {
         // Plan only. The full path list is the product's whole point: show it.
-        print("Would delete \(paths.count) item\(paths.count == 1 ? "" : "s") (\(formatBytes(planBytes))) at level \(levelName(level)):\n")
-        for path in paths.sorted(by: { $0.estimatedBytes > $1.estimatedBytes }) {
-            print("  \(formatBytes(path.estimatedBytes).padding(toLength: 10, withPad: " ", startingAt: 0)) \(path.path)")
+        print("Would delete \(plural(items.count, "item")) (\(formatBytes(planned))):\n")
+        for item in items.sorted(by: { $0.estimatedBytes > $1.estimatedBytes }) {
+            print("  \(column(formatBytes(item.estimatedBytes)))\(item.path)")
         }
-        for app in skippedApps { print("\nSkipped \(app): quit it to clean its cache.") }
-        print("\nNothing deleted. Re-run with --yes to delete\(args.trash ? " (items go to the Trash)" : ""), or --dry-run to log only.")
+        print("")
+        printBusy()
+        print("Nothing deleted. Run again with --yes to delete\(args.trash ? " (items go to the Trash)" : ""), or --dry-run to log only.")
         return 0
     }
 
     var options = CleanerOptions()
     options.dryRun = args.dryRun
-    options.cleanupLevel = level
-    options.trashForUndo = args.trash && !args.dryRun
-
-    let result = await engine.delete(paths: paths, targets: levelResult.targetResults.map(\.target), options: options)
+    options.disposal = args.trash ? .trash : .delete
+    let result = await engine.delete(paths: items, targets: scan.targetResults.map(\.target), options: options)
 
     if args.json {
         emitJSON(CleanJSON(
-            level: levelName(level),
+            level: level,
             dryRun: args.dryRun,
             movedToTrash: args.trash && !args.dryRun,
             deletedItems: result.entries.count,
@@ -254,19 +276,20 @@ func runClean(engine: CleanerEngine, level: CleanupLevel, args: ParsedArgs) asyn
             freeSpaceBefore: result.freeSpaceBefore,
             freeSpaceAfter: result.freeSpaceAfter,
             skipped: result.skippedPaths.map { SkippedJSON(path: $0.path, reason: $0.reason) },
-            skippedOpenApps: skippedApps
+            inUseBy: inUseBy
         ))
     } else {
+        let done = "\(plural(result.entries.count, "item")), \(formatBytes(result.bytesFreed))"
         if args.dryRun {
-            print("Dry run: \(result.entries.count) items, \(formatBytes(result.bytesFreed)) would be freed. Nothing deleted.")
+            print("Dry run: \(done). Nothing deleted.")
         } else if args.trash {
-            print("Moved \(result.entries.count) items (\(formatBytes(result.bytesFreed))) to the Trash.")
+            print("Moved to the Trash: \(done).")
         } else {
-            print("Cleaned \(result.entries.count) items, \(formatBytes(result.bytesFreed)) freed.")
+            print("Cleaned: \(done).")
         }
-        for app in skippedApps { print("Skipped \(app): quit it to clean its cache.") }
+        printBusy()
         if !result.skippedPaths.isEmpty {
-            print("\(result.skippedPaths.count) item\(result.skippedPaths.count == 1 ? "" : "s") skipped:")
+            print("Skipped \(plural(result.skippedPaths.count, "item")):")
             for skip in result.skippedPaths.prefix(20) { print("  \(skip.path): \(skip.reason)") }
         }
         print("Deletion log: \(engine.logFileURL.path)")
@@ -437,6 +460,8 @@ case "clean":
     }
     let engine = CleanerEngine()
     exit(await runClean(engine: engine, level: level, args: args))
+case "free":
+    exit(await runFree(engine: CleanerEngine(), amount: args.amount ?? 0, args: args))
 default:
     errPrint(usage)
     exit(64)

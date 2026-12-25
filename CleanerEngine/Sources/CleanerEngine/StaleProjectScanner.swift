@@ -1,17 +1,16 @@
 import Foundation
 
-/// A regenerable build artifact inside a project nobody has touched for a while:
-/// a node_modules three renames ago, a Cargo target dir from an abandoned
-/// experiment. These hide gigabytes precisely because they sit outside every
-/// cache directory a cleaner normally looks at.
+/// A build folder inside a project nobody has touched for a while: a node_modules three
+/// renames ago, a Cargo target from an abandoned experiment. These hide gigabytes
+/// because they sit outside every cache folder a cleaner normally looks at.
 public struct StaleProjectArtifact: Codable, Sendable, Hashable {
-    /// The artifact directory itself (the thing that would be deleted).
+    /// The build folder itself (the thing that would be deleted).
     public let path: String
-    /// Project folder name, for display ("my-app").
+    /// The project, for display: "my-app", or "my-app/packages/web" inside a monorepo.
     public let projectName: String
-    /// The artifact directory's name ("node_modules", "target", ".venv").
+    /// The build folder's name ("node_modules", "target", ".venv").
     public let artifactName: String
-    /// Newest write anywhere in the project outside its artifacts.
+    /// Newest write anywhere in the project outside its build folders.
     public let lastActivity: Date
 
     public init(path: String, projectName: String, artifactName: String, lastActivity: Date) {
@@ -22,10 +21,11 @@ public struct StaleProjectArtifact: Codable, Sendable, Hashable {
     }
 }
 
-/// Finds regenerable build artifacts in projects that have not been touched for
-/// `thresholdDays`. Detection is marker-based and deliberately narrow: an artifact
-/// directory only counts when the project's manifest sits right next to it, so a
-/// user folder that happens to be called "target" or "build" is never offered.
+/// Finds build folders in projects that have not been touched for `thresholdDays`.
+///
+/// A folder only counts when the file of the tool that makes it sits right next to it, so
+/// a folder somebody happened to call "target" or "build" is never offered. A project is
+/// old only when every file in it is old: one edit anywhere, at any depth, keeps it.
 ///
 /// Documents and Desktop are not scanned: they are prohibited paths for the whole
 /// engine, and that stays absolute.
@@ -37,29 +37,45 @@ public enum StaleProjectScanner {
         "~/dev", "~/src", "~/repos", "~/git", "~/work", "~/workspace", "~/Sites"
     ]
 
-    /// A project counts as stale when nothing in it (outside artifacts) was
+    /// A project counts as stale when nothing in it (outside build folders) was
     /// written for this long.
     public static let defaultThresholdDays = 30
 
-    /// How deep below a scan root project folders are looked for
-    /// (root/client/project = 3). Projects are never nested inside projects.
+    /// How deep below a scan root project folders are looked for (root/client/project = 3).
     private static let maxDiscoveryDepth = 3
+    /// How deep inside a project other packages are looked for (packages/apps/web = 3).
+    private static let maxPackageDepth = 4
+    /// Entries read per project before giving up. A project too large to check in full
+    /// is treated as active: Dusty does not guess about source code.
+    private static let maxEntriesPerProject = 200_000
 
-    /// Manifest file → the sibling artifact directories it regenerates.
-    /// Only unambiguous, tool-owned directory names are listed. "dist" and
-    /// "vendor" are deliberately absent: both can hold hand-written or
-    /// hand-patched code.
-    private static let artifactsByMarker: [String: [String]] = [
-        "package.json": ["node_modules", ".next", ".nuxt", ".turbo"],
-        "Cargo.toml": ["target"],
-        "pyproject.toml": [".venv", "venv"],
-        "requirements.txt": [".venv", "venv"],
-        "setup.py": [".venv", "venv"],
-        "Podfile": ["Pods"],
-        "pubspec.yaml": ["build", ".dart_tool"],
-        "build.gradle": ["build", ".gradle"],
-        "build.gradle.kts": ["build", ".gradle"],
-    ]
+    /// Manifest file -> the folders next to it that the tool can make again.
+    /// Only unambiguous, tool-owned names are listed. "dist" and "vendor" are left out
+    /// on purpose: both can hold hand-written or hand-patched code.
+    private static let artifactsByMarker: [String: [String]] = {
+        let node = ["node_modules", ".next", ".nuxt", ".turbo", ".svelte-kit", ".parcel-cache", ".angular", ".expo"]
+        let python = [".venv", "venv", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache"]
+        let gradle = ["build", ".gradle"]
+        return [
+            "package.json": node,
+            "Cargo.toml": ["target"],
+            "pom.xml": ["target"],
+            "pyproject.toml": python,
+            "requirements.txt": python,
+            "setup.py": python,
+            "tox.ini": python,
+            "Podfile": ["Pods"],
+            "Package.swift": [".build"],
+            "pubspec.yaml": ["build", ".dart_tool"],
+            "build.gradle": gradle,
+            "build.gradle.kts": gradle,
+            "mix.exs": ["_build", "deps"],
+            "build.zig": [".zig-cache", "zig-cache"],
+            "stack.yaml": [".stack-work"],
+            "cabal.project": ["dist-newstyle"],
+            "elm.json": ["elm-stuff"],
+        ]
+    }()
 
     private static let allArtifactNames: Set<String> = Set(artifactsByMarker.values.flatMap { $0 })
 
@@ -71,106 +87,110 @@ public enum StaleProjectScanner {
     ) -> [StaleProjectArtifact] {
         let cutoff = now.addingTimeInterval(-Double(thresholdDays) * 86400)
         var artifacts: [StaleProjectArtifact] = []
+        // On the default, case-insensitive volume ~/Code and ~/code are one folder.
+        var seen: Set<FolderID> = []
         for root in scanRoots {
-            collectProjects(under: root, depth: 0, fileManager: fileManager, cutoff: cutoff, into: &artifacts)
+            guard let id = FolderID(root), seen.insert(id).inserted else { continue }
+            findProjects(in: root, depth: 0, cutoff: cutoff, into: &artifacts)
         }
         return artifacts.sorted { $0.path < $1.path }
     }
 
-    private static func collectProjects(
-        under path: String,
+    private struct FolderID: Hashable {
+        let device: dev_t
+        let file: ino_t
+
+        init?(_ path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+            device = info.st_dev
+            file = info.st_ino
+        }
+    }
+
+    private static func findProjects(
+        in path: String,
         depth: Int,
-        fileManager: FileManager,
         cutoff: Date,
         into artifacts: inout [StaleProjectArtifact]
     ) {
-        if Task.isCancelled { return }
-        guard depth <= maxDiscoveryDepth else { return }
-        guard let entries = try? fileManager.contentsOfDirectory(atPath: path) else { return }
-        let entrySet = Set(entries)
-
-        let markers = artifactsByMarker.keys.filter { entrySet.contains($0) }
-        if !markers.isEmpty {
-            appendArtifacts(projectPath: path, entries: entrySet, markers: markers,
-                            fileManager: fileManager, cutoff: cutoff, into: &artifacts)
-            return // a project is a leaf; nested projects are its own business
+        guard !Task.isCancelled, depth <= maxDiscoveryDepth,
+              let entries = TreeMeasurer.list(path) else { return }
+        let isProject = entries.contains { $0.name == ".git" || artifactsByMarker[$0.name] != nil }
+        if isProject {
+            artifacts += staleArtifacts(inProject: path, cutoff: cutoff)
+            return
         }
-
-        for entry in entries where !entry.hasPrefix(".") {
-            if Task.isCancelled { return }
-            let childPath = (path as NSString).appendingPathComponent(entry)
-            guard isRealDirectory(childPath, fileManager: fileManager) else { continue }
-            collectProjects(under: childPath, depth: depth + 1,
-                            fileManager: fileManager, cutoff: cutoff, into: &artifacts)
+        for entry in entries where entry.kind == .folder && !entry.name.hasPrefix(".") {
+            findProjects(in: path + "/" + entry.name, depth: depth + 1, cutoff: cutoff, into: &artifacts)
         }
     }
 
-    private static func appendArtifacts(
-        projectPath: String,
-        entries: Set<String>,
-        markers: [String],
-        fileManager: FileManager,
-        cutoff: Date,
-        into artifacts: inout [StaleProjectArtifact]
-    ) {
-        let candidateNames = Set(markers.flatMap { artifactsByMarker[$0] ?? [] })
-        let present = candidateNames.filter { entries.contains($0) }
-        guard !present.isEmpty else { return }
-
-        guard let lastActivity = newestProjectWrite(at: projectPath, fileManager: fileManager),
-              lastActivity < cutoff else { return }
-
-        let projectName = (projectPath as NSString).lastPathComponent
-        for name in present.sorted() {
-            let artifactPath = (projectPath as NSString).appendingPathComponent(name)
-            guard isRealDirectory(artifactPath, fileManager: fileManager) else { continue }
-            artifacts.append(StaleProjectArtifact(
-                path: artifactPath,
-                projectName: projectName,
-                artifactName: name,
-                lastActivity: lastActivity
-            ))
+    /// The build folders of one project, its nested packages included, or nothing when
+    /// any file outside them is newer than `cutoff`.
+    private static func staleArtifacts(inProject root: String, cutoff: Date) -> [StaleProjectArtifact] {
+        // Git touches these with every commit, checkout and stage. Checking them first
+        // settles most active projects without reading a single source folder.
+        var newest = Date.distantPast
+        for name in [".git/index", ".git/HEAD", ".git/logs/HEAD"] {
+            newest = max(newest, modificationDate(root + "/" + name) ?? .distantPast)
         }
-    }
+        guard newest < cutoff else { return [] }
 
-    /// Newest write in the project, ignoring the artifact directories themselves
-    /// (a package manager touching node_modules is not "working on the project").
-    /// Walks at most two levels: sources live shallow, and a full-tree walk over
-    /// every project would make the scan crawl. `.git` is included on purpose:
-    /// its index mtime moves with every commit, checkout, and stage, which is the
-    /// single best "someone is working here" signal.
-    static func newestProjectWrite(at projectPath: String, fileManager: FileManager) -> Date? {
-        var newest: Date?
-        func consider(_ path: String) {
-            guard let date = (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-            else { return }
-            if newest.map({ date > $0 }) ?? true { newest = date }
-        }
+        var found: [(path: String, project: String, name: String)] = []
+        var folders: [(path: String, depth: Int)] = [(root, 0)]
+        var entriesRead = 0
+        while let folder = folders.popLast() {
+            guard !Task.isCancelled, let entries = TreeMeasurer.list(folder.path) else { return [] }
+            entriesRead += entries.count
+            guard entriesRead <= maxEntriesPerProject else { return [] }
 
-        consider(projectPath)
-        consider((projectPath as NSString).appendingPathComponent(".git/index"))
-
-        guard let entries = try? fileManager.contentsOfDirectory(atPath: projectPath) else { return newest }
-        for entry in entries where !allArtifactNames.contains(entry) && entry != ".git" {
-            let entryPath = (projectPath as NSString).appendingPathComponent(entry)
-            consider(entryPath)
-            if isRealDirectory(entryPath, fileManager: fileManager),
-               let children = try? fileManager.contentsOfDirectory(atPath: entryPath) {
-                for child in children {
-                    consider((entryPath as NSString).appendingPathComponent(child))
+            var artifactNames: Set<String> = []
+            if folder.depth <= maxPackageDepth {
+                for entry in entries { artifactNames.formUnion(artifactsByMarker[entry.name] ?? []) }
+                // A Unity project has no manifest file, but always these two folders.
+                let names = Set(entries.map(\.name))
+                if names.isSuperset(of: ["Assets", "ProjectSettings"]) { artifactNames.insert("Library") }
+            }
+            for entry in entries {
+                let path = folder.path + "/" + entry.name
+                if artifactNames.contains(entry.name) {
+                    // A link could lead anywhere, so only a real folder is offered.
+                    if entry.kind == .folder && isWhatItClaims(path, name: entry.name) {
+                        found.append((path, displayName(of: folder.path, in: root), entry.name))
+                    }
+                    continue
                 }
+                if allArtifactNames.contains(entry.name) || entry.name == ".git" { continue }
+                // Finder rewrites .DS_Store when somebody only looks at a folder.
+                if entry.name == ".DS_Store" { continue }
+                newest = max(newest, entry.modified)
+                guard newest < cutoff else { return [] }
+                if entry.kind == .folder { folders.append((path, folder.depth + 1)) }
             }
         }
-        return newest
+        // Every entry may be gone (an empty project): the folder's own date then decides.
+        if newest == .distantPast { newest = modificationDate(root) ?? Date() }
+        guard newest < cutoff else { return [] }
+        return found.map {
+            StaleProjectArtifact(path: $0.path, projectName: $0.project, artifactName: $0.name, lastActivity: newest)
+        }
     }
 
-    /// True for an actual directory, never a symlink to one: a symlinked artifact
-    /// could point anywhere, so it is not offered (the validator would refuse it
-    /// at delete time anyway; this keeps it out of the list entirely).
-    private static func isRealDirectory(_ path: String, fileManager: FileManager) -> Bool {
-        let url = URL(fileURLWithPath: path)
-        if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true { return false }
-        var isDir: ObjCBool = false
-        return fileManager.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    /// A virtual environment always carries `pyvenv.cfg`; a folder of somebody's own
+    /// that is called "venv" does not.
+    private static func isWhatItClaims(_ path: String, name: String) -> Bool {
+        guard name == "venv" || name == ".venv" else { return true }
+        return modificationDate(path + "/pyvenv.cfg") != nil
+    }
+
+    private static func displayName(of folder: String, in root: String) -> String {
+        (root as NSString).lastPathComponent + folder.dropFirst(root.count)
+    }
+
+    private static func modificationDate(_ path: String) -> Date? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec))
     }
 }
