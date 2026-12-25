@@ -14,8 +14,8 @@ engine. The boundary keeps deletion rules testable without SwiftUI.
                                 v
                  +-----------------------------+
                  | CleanerEngine               |
-                 | scan, size, target registry,|
-                 | deletion plan, undo/logging |
+                 | find, measure, plan, delete,|
+                 | undo, log                   |
                  +--------------+--------------+
                                 |
                                 | every delete must pass through
@@ -23,7 +23,7 @@ engine. The boundary keeps deletion rules testable without SwiftUI.
                  +-----------------------------+
                  | SafetyValidator             |
                  | allowlist, protected paths, |
-                 | symlink and volume checks   |
+                 | owner, link, volume checks  |
                  +-----------------------------+
 ```
 
@@ -49,6 +49,31 @@ Dusty app -> CleanerEngine -> SafetyValidator
 
 No UI code should bypass the engine, and no delete path should bypass
 `SafetyValidator`.
+
+## A scan, step by step
+
+```text
+CleanupTargetRegistry   what Dusty may touch, as data
+        |
+TargetCollector         lists the items of each target: no folder in two targets,
+        |               nothing SafetyValidator would refuse
+        |  UsageSnapshot   which files running programs have open
+        v
+TreeMeasurer            sizes all items on one pool of threads (getattrlistbulk),
+        |               counting clones and hard links as what comes back
+        v
+RoomPlanner             picks items for "free up 50 GB", least regretted first
+```
+
+## A clean, step by step
+
+`CleanerEngine.delete` takes the items and, for each one: asks `UsageSnapshot` again,
+asks `SafetyValidator`, then moves the item to `HoldingArea`
+(`~/Library/Application Support/Dusty/Undo`). That is one rename, however large the item
+is. `restore` moves it back through the same checks, `purge` deletes it after 30 seconds,
+and `purgeLeftovers` finishes at the next launch what an early quit left behind. Items
+that can never be made again go to the Trash instead, and Dusty never deletes from there
+except when you clean the Trash itself.
 
 ## Memory
 

@@ -4,54 +4,47 @@
 
 # Dusty
 
-**Free up disk space and memory on your Mac, and see everything before it goes.**
+**A Mac cleaner that tells you how much space you really get back.**
 
-A free, open-source alternative to CleanMyMac that lives in your menu bar.
+Free and open source. It lives in your menu bar.
 
-[![Release](https://img.shields.io/github/v/release/yagcioglutoprak/dusty?color=3b82f6&label=Release)](https://github.com/yagcioglutoprak/dusty/releases/latest)
+[![Release](https://img.shields.io/github/v/release/yagcioglutoprak/dusty?color=17150F&label=Release)](https://github.com/yagcioglutoprak/dusty/releases/latest)
 [![CI](https://github.com/yagcioglutoprak/dusty/actions/workflows/ci.yml/badge.svg)](https://github.com/yagcioglutoprak/dusty/actions/workflows/ci.yml)
-[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)](https://www.apple.com/macos/)
-[![License: MIT](https://img.shields.io/github/license/yagcioglutoprak/dusty?color=6366f1)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/yagcioglutoprak/dusty?label=Stars&color=38bdf8)](https://github.com/yagcioglutoprak/dusty/stargazers)
+[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-17150F?logo=apple)](https://www.apple.com/macos/)
+[![License: MIT](https://img.shields.io/github/license/yagcioglutoprak/dusty?color=17150F)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/yagcioglutoprak/dusty?label=Stars&color=F3CF3A)](https://github.com/yagcioglutoprak/dusty/stargazers)
 
-**English** · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md)
+**English** · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md)
 
 [**Download**](https://github.com/yagcioglutoprak/dusty/releases/latest) ·
 [Install](#install) ·
+[Why the numbers differ](#why-the-numbers-differ) ·
 [What it cleans](#what-it-cleans) ·
-[Memory](#memory) ·
 [Why it is safe](#why-you-can-trust-it) ·
 [Command line](#command-line-and-shortcuts) ·
 [FAQ](#faq)
 
 <br>
 
-<img src="docs/screenshots/demo.gif?v=4" width="480" alt="Dusty's first-run welcome, a scan filling up, the reclaimable space by level, a Safe clean with its undo countdown, then the Developer level item by item">
-
-<sub>If Dusty saves you space, a GitHub star helps more Mac users find a safer cleaner.</sub>
+<img src="docs/screenshots/demo.gif?v=5" width="480" alt="Dusty scans the disk and grains of dust pile up on the disk bar. A click on Clean lists what goes, the grains blow away, and an Undo button counts down. Then a plan to free up 50 GB.">
 
 </div>
 
 ## At a glance
 
-- **It shows its work.** Every path and its size are on screen before anything
-  is deleted. Scanning never deletes.
-- **It can only touch junk.** Deletes come from a fixed, readable allowlist of
-  caches and leftovers. Your documents, photos, and mail are out of reach by
-  design.
-- **Every clean can be undone.** Items pass through the Trash with an Undo
-  button for a few seconds, and every deletion is written to a log.
-- **It knows developer junk.** Xcode DerivedData, simulators, npm, Cargo, and
-  pip caches, and the `node_modules` of projects you forgot about.
-- **It frees memory the honest way.** It shows which apps hold your RAM (every
-  helper process counted), ticks the ones you have not used in an hour, and
-  quits them the way ⌘Q does, with a Reopen button. No `purge`, no root.
-- **It is fast.** A full scan of a working dev machine (M3, about 18 GB across
-  866 paths) takes about 5 seconds.
-- **It stays out of the way.** Free space sits in your menu bar, a background
-  scan keeps the "to clean" figure current, and the app updates itself.
-- **It costs nothing.** Free, MIT licensed, no account, no telemetry. The panel
-  speaks English, French, Spanish, and Russian.
+- **Real numbers.** Files on a Mac often share storage. Dusty counts what the
+  disk gets back, not what a folder looks like.
+- **Tell it how much you need.** "Free up 50 GB" and Dusty picks what you will
+  miss least, shows it to you, and stops at 50.
+- **It leaves files alone while they are in use.** By any program, not only by
+  the apps on a list.
+- **It says what happens afterwards.** Every item is marked: comes back by
+  itself, downloads again, builds again, or does not come back.
+- **30 seconds to change your mind.** One click puts everything back where it was.
+- **It can only touch junk.** Deletes come from a fixed, readable list of
+  folders. Your documents, photos and mail are out of reach by design.
+- **It costs nothing.** MIT licensed, no account, no telemetry. The panel speaks
+  English, French, German, Russian and Spanish.
 
 ## Install
 
@@ -67,44 +60,63 @@ Dusty shows up in your menu bar as a disk icon with your free space next to it.
 It needs macOS 13 Ventura or later, and it keeps itself up to date (you can turn
 that off in Settings).
 
+## Why the numbers differ
+
+On this developer's Mac, `pnpm`'s package store looks like 8.2 GB. Deleting it
+gives back 0.3 GB, because the projects that installed those packages share the
+same blocks on disk. `uv`'s cache looks like 26 GB and gives back 7.8 GB.
+
+A cleaner that adds up file sizes promises space it cannot deliver. Dusty asks
+APFS the right question:
+
+- **Clones.** When two files share their blocks, only the blocks nobody else uses
+  count.
+- **Hard links.** A file with a second name somewhere else counts for nothing. If
+  both names are inside the folder, it counts once.
+- **No folder twice.** Homebrew's downloads sit inside the app cache folder. They
+  belong to Homebrew and are not counted again as an app cache.
+
+Dusty measures 930,000 files in about 11 seconds on an M5 MacBook Pro.
+
 ## How it works
 
-1. **Scan.** Click the disk icon and run a scan. Dusty measures every cleanup
-   target and sorts what it finds into three levels, largest first.
-2. **Review.** One tap cleans the Safe level. Or open any level and untick
-   whatever you want to keep, item by item. The bar at the bottom always shows
-   what a clean would take.
-3. **Clean, with a way back.** A confirmation lists every path and your free
-   space before and after. After the clean you get a few seconds to change your
-   mind: press Undo (or ⌘Z) and the cleaned items go back where they were.
+1. **Scan.** The disk becomes one bar: solid for your files, loose grains for what
+   can go, empty for free space. Scanning never deletes.
+2. **Clean.** The yellow button takes only what your apps make again on their own.
+   It lists every item first.
+3. **Or make room.** Say how much you need. Dusty takes things in the order you
+   would miss them least: caches that refill by themselves, then downloads you have
+   not used for months, then recent ones. It never picks something that cannot come
+   back, except trash you threw away more than 30 days ago.
+4. **Undo.** For 30 seconds, ⌘Z puts everything back. After that the space is free.
 
 <p align="center">
-<img src="docs/screenshots/overview.png" alt="Dusty's panel: the home screen with a storage bar and a one-tap Safe clean, the Developer level item by item, the confirmation sheet, and Settings">
+<img src="docs/screenshots/overview.png" alt="Four Dusty screens: the disk bar with a Clean button, a plan to free up 50 GB, the list of developer files, and the confirmation that lists what goes">
 </p>
 
 ## What it cleans
 
-Three levels, from "do this anytime" to "look before you leap."
+58 kinds of things in three lists. Tap one in the app and it tells you what it is.
 
-| Level | What it clears | Why it is safe |
+| List | What is in it | After a clean |
 | --- | --- | --- |
-| 🟢 **Safe** | User caches, app logs, Trash, browser caches (Safari, Chrome, Firefox, Edge, Brave, Arc), and app caches (Slack, Discord, Notion, Spotify, VS Code, Cursor, Signal, Obsidian, Microsoft Teams, Zoom update installers, Telegram media cache) | Regenerates on its own, zero functional impact |
-| 🟣 **Developer** | Xcode DerivedData, old DeviceSupport, unavailable simulators, package manager caches (npm, yarn, pnpm, pip, uv, Bun, Deno, Cargo, Go, Homebrew, Composer, Gradle, CocoaPods, SwiftPM, Dart/Flutter pub), Cypress binary cache, dev tool caches in `~/.cache` (never the AI model stores in it), JetBrains and Unity caches, opt-in Maven local repository, optional `docker system prune` | Rebuilds or re-downloads next time you need it |
-| 🟠 **Deep** | Old `.dmg` / `.pkg` installers in Downloads, Xcode archives, unused simulators, local Time Machine snapshots, aged diagnostic logs, opt-in Ollama models, opt-in AI model caches (Hugging Face, PyTorch, Whisper, LM Studio), stale project artifacts | Nothing is selected until you tick it |
+| **Safe to clean** | App caches, browser caches (Safari, Chrome, Firefox, Edge, Brave, Arc, Vivaldi), caches of every desktop app built on Chromium (Slack, Discord, VS Code and so on), app logs | Your apps make it again on their own |
+| **Developer files** | Xcode DerivedData, SwiftUI previews and old device files. npm, Yarn, pnpm, pip, uv, Bun, Deno, Cargo, Go, Homebrew, Composer, Gradle, Maven, CocoaPods, SwiftPM, Dart and Flutter. Playwright, Puppeteer and Cypress browsers. Android Studio, JetBrains, Unity, Kotlin/Native, ccache, Lima. Docker, only if you tick it | Downloaded or built again when you need it |
+| **You decide** | Trash, old installers in Downloads, simulators, Xcode archives, iPhone software updates, AI models (Ollama, Hugging Face, LM Studio, llama.cpp), Time Machine snapshots, crash reports, and build folders of old projects | Nothing here is ticked for you |
 
-**Forgotten projects.** The Deep level also looks where cleaners never do:
-inside your projects. It finds the `node_modules`, Cargo `target` folder, or
-virtualenv of a project you have not touched in a month. The rules are strict
-on purpose. The tool's manifest has to sit right next to the artifact (a folder
-you happened to name `target` is never offered), activity is judged by your own
-files and git history, and if you touch a project between the scan and the
-clean, its artifacts are refused.
+**Old projects.** Dusty finds the `node_modules`, Cargo `target` or virtual
+environment of projects nobody touched for 30 days, in monorepos too. The rules are
+strict on purpose. The tool's own file has to sit right next to the folder, so a
+folder you happened to call `target` is never offered. One recent edit anywhere in
+the project, at any depth, and the project is left alone.
 
-**Insights.** After a scan, Dusty points out what a person would spot: 12 GB of
-DerivedData with no Xcode installed anymore, a cache nothing has written to
-since spring, a disk on course to fill up in three weeks. Click one and the
-panel opens that item. Insights only point; they never select or delete
-anything.
+**In use.** Before every clean Dusty looks at which files are open, by any program
+you started. A command line tool running straight out of the `npx` or `uv` cache
+keeps its own folder, and the rest of the cache can still go.
+
+**Worth knowing.** Dusty points out what a person would spot: data left behind by an
+app you removed, a cache nothing has written to since spring, one that is full again
+five days after every clean, a disk that will be full in three weeks.
 
 ## Memory
 
@@ -148,11 +160,12 @@ Mac with little free memory and normal pressure is using its RAM well.
   figure in the menu bar current. It never deletes anything.
 - **Auto clean** (off by default) runs on a schedule (daily, weekly, or every
   two weeks), or the moment free space drops below a threshold you pick. You
-  choose the scope: Safe caches only, or Developer caches too.
+  choose the scope: only what is safe to clean, or developer files too.
 
-Unattended cleans follow the same rules as the panel. Apps that are open are
-skipped, a notification reports what was freed, and every path lands in the
-deletion log. They also stand down on Low Power Mode and never run while dry
+Unattended cleans follow the same rules as the panel, with two differences: they
+never touch the Trash, and there is no undo, because nobody is there to press it.
+What is in use is skipped, a notification reports what was freed, and every path
+lands in the deletion log. They stand down on Low Power Mode and never run while dry
 run is your default.
 
 ## Why you can trust it
@@ -174,10 +187,15 @@ Swift package (`CleanerEngine`) with no UI, and a single component,
   parent folder. The path is resolved and checked again against the allowlist.
 - **Boot volume only, no root.** Dusty never runs as root or uses `sudo`, and
   nothing SIP-protected is touched. The only paths outside your home folder are
-  the Deep level's system diagnostic logs under `/Library/Logs`.
-- **Undo at every level.** Cleans park items in the Trash first. Restores are
+  the crash reports under `/Library/Logs`.
+- **Nothing in use.** Right before a delete Dusty asks the system which files are
+  open, and skips those. An app that started after the scan is respected too.
+- **No surprises inside.** A folder is refused when it holds something that belongs to
+  another item on the list, or a mounted disk image.
+- **Undo.** Cleaned items wait in Dusty's own folder for 30 seconds. Restores are
   checked the same way deletes are, so an item can only go back to a place its
-  target is allowed to touch.
+  target is allowed to touch. What cannot be made again, like an old installer, goes
+  to the Trash instead and stays there until you empty it.
 - **Dry run.** One switch makes every clean report what it would delete, and
   delete nothing.
 - **Memory is quit, never killed.** Freeing memory asks each app to quit the way
@@ -203,6 +221,7 @@ The honest version, set against the paid cleaners (CleanMyMac and the like):
 | Source code | Open, every deletion rule is readable | Closed |
 | What it can delete | A fixed allowlist, nothing outside it | Broad categories, not all of them visible |
 | Sizes shown before deleting | Always, per path | Varies |
+| Counts shared storage (clones, hard links) correctly | Yes | Varies |
 | Undo and a written deletion log | Yes | Varies |
 | CLI and Shortcuts automation | Yes | Rare |
 | Freeing RAM | Quits the idle apps you confirm, with Reopen | Often `purge` as root |
@@ -214,26 +233,25 @@ The same engine, allowlist, and safety rules, scriptable. The `dusty` CLI ships
 inside the app, and the Homebrew cask puts it on your `PATH`:
 
 ```bash
-dusty scan                                    # measure all three levels, deletes nothing
-dusty scan --json                             # the same, machine-readable
-dusty clean                                   # print the deletion plan for the Safe level
-dusty clean --yes                             # actually delete it
-dusty clean --level developer --trash --yes   # park dev caches in the Trash
-dusty targets                                 # print the entire allowlist
-dusty memory                                  # memory in use, pressure, top apps (read-only)
-dusty memory --top 5 --json                   # the same, machine-readable
+dusty scan                       # what can go, and what you really get back
+dusty free 20GB                  # plan how to free 20 GB, deletes nothing
+dusty free 20GB --yes            # do it
+dusty clean                      # print the plan for the safe list
+dusty clean --level developer --trash --yes   # park developer caches in the Trash
+dusty scan --json                # machine-readable
+dusty targets                    # print everything Dusty is allowed to touch
+dusty memory                     # memory in use, pressure, top apps (read-only)
 ```
 
-`clean` touches nothing without `--yes`. It only deletes the items the app would
-select on its own (installers, Xcode archives, simulators, Docker, and AI models
-stay manual-pick only), and it skips any target whose app is open. Installed
-from the DMG instead of Homebrew? Link it once:
+Nothing is deleted without `--yes`. Installers, Xcode archives, simulators, Docker
+and AI models stay a manual pick in the app, and what a running program uses is
+skipped. Installed from the DMG instead of Homebrew? Link it once:
 
 ```bash
 ln -s /Applications/Dusty.app/Contents/Helpers/dusty /usr/local/bin/dusty
 ```
 
-Three Shortcuts actions, **Clean Safe Items**, **Get Reclaimable Space**, and
+Three Shortcuts actions, **Clean Up**, **Get Reclaimable Space**, and
 **Get Memory Usage**, put Dusty in any macOS automation. `dusty memory` and
 **Get Memory Usage** only read: nothing quits an app except the panel, after you
 confirm.
@@ -253,19 +271,19 @@ confirm.
 <details>
 <summary>Everything you can change</summary>
 
-- **General:** launch at login, and the panel language (English, French,
-  Spanish, Russian, or match the system)
+- **General:** launch at login, and the panel language (English, French, German,
+  Russian, Spanish, or match the system)
 - **Menu bar:** show free space, a percentage, or just the icon; show or hide
   the "N GB to clean" suffix; show memory in use (`RAM 72%`); how often free
   space refreshes (default 30 s)
 - **Automation:** background scan and how often (default every 4 hours);
   scheduled auto clean; auto clean when free space runs low, and the threshold;
-  whether unattended cleans include Developer caches
+  whether unattended cleans include developer files
 - **Memory:** warn when memory pressure stays high (on by default); how long an
   app has to sit unused before it is suggested (default 1 hour)
-- **Cleanup defaults:** dry run by default; keep Developer and Deep items in
-  the Trash instead of purging them after Undo; the age for system logs to be
-  offered (default 30 days)
+- **Cleanup defaults:** dry run by default; move what cannot come back to the
+  Trash instead of deleting it; the age at which crash reports are offered (default
+  30 days)
 - **Statistics:** space reclaimed all-time, number of cleans, recent cleans
 - **Updates:** automatic checks, automatic install, and Check for Updates Now
 
@@ -274,14 +292,14 @@ confirm.
 ## Full Disk Access
 
 Dusty is not sandboxed, because a sandboxed app cannot reach the caches it is
-meant to clean. Everything under `~/Library` works out of the box. Only a
-couple of system diagnostic paths in the Deep level need Full Disk Access:
+meant to clean. Almost everything works out of the box. macOS hides the Trash,
+Safari's cache and a few system folders until you turn on Full Disk Access:
 
 1. Open **System Settings > Privacy & Security > Full Disk Access**
 2. Add **Dusty**
 3. Reopen the app
 
-Without it, those few paths are skipped and everything else works.
+Without it, those few places are skipped and everything else works.
 
 ## FAQ
 
@@ -295,17 +313,17 @@ Yes. MIT licensed, no trial, no upsell, no account.
 <summary><b>Can it delete my projects or documents?</b></summary>
 
 No. Those folders are rejected by the validator before anything is touched, and
-only allowlisted cache and artifact paths are ever in scope. Even a forgotten
-project only ever offers its build artifacts, never your code.
+only the folders on Dusty's list are ever in scope. An old project only ever offers
+its build folders, never your code.
 </details>
 
 <details>
 <summary><b>What if I clean something I needed?</b></summary>
 
-Press Undo (or ⌘Z) in the few seconds after a clean and the items go back where
-they were. The one exception is emptying the Trash, which is final, just like in
-Finder. The caches Dusty picks on its own regenerate or re-download when
-something needs them, and the deletion log records every path.
+Press Undo (or ⌘Z) in the 30 seconds after a clean and the items go back where they
+were. A few things are final, and Dusty says so before you confirm: emptying the
+Trash, simulators, Docker data and Time Machine snapshots. Everything else comes back
+or downloads again when something needs it, and the deletion log records every path.
 </details>
 
 <details>
@@ -336,8 +354,17 @@ the moment an app needs it.
 <details>
 <summary><b>How is this different from <code>rm -rf ~/Library/Caches</code>?</b></summary>
 
-It sizes everything first, skips what is in use, gives every clean an undo
-window, logs what it did, and refuses anything outside the allowlist.
+It shows what each item is and what it really gives back, skips what is in use, keeps
+your AI models and Python environments that live in there, gives you 30 seconds to
+undo, and logs what it did.
+</details>
+
+<details>
+<summary><b>Why does Dusty show less than other cleaners?</b></summary>
+
+Because it counts what the disk gets back. Package managers and Xcode share storage
+between files, so a folder of 26 GB can be worth 8. See
+[Why the numbers differ](#why-the-numbers-differ).
 </details>
 
 ## Contributing
@@ -350,18 +377,18 @@ and share scan results or a missing cache in
 [Discussions](https://github.com/yagcioglutoprak/dusty/discussions/5).
 
 **Add a cleanup target.** Targets are data, not code. One entry in
-`CleanupTargetRegistry.swift` and the scanner, the panel, and the safety checks
-all pick it up:
+`CleanupTargetRegistry.swift`, a name and one sentence in the translation files, and
+the scanner, the panel and the safety checks all pick it up:
 
 ```swift
 CleanupTarget(
-    id: "dart-pub-cache",
-    displayName: "Dart and Flutter pub cache",
+    id: "deno-cache",
+    displayName: "Deno Cache",
     level: .developer,
-    pathTemplates: ["~/.pub-cache"],
+    pathTemplates: ["~/Library/Caches/deno"],
     category: "Package Manager",
     deletesContentsNotDirectory: true,
-    regenerates: true
+    comeback: .download
 )
 ```
 

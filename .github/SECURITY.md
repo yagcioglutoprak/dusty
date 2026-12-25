@@ -12,8 +12,8 @@ Only the latest release gets security fixes. Please update before reporting.
 
 | Version | Supported |
 | --- | --- |
-| 1.2.x   | Yes       |
-| < 1.2   | No        |
+| 3.x     | Yes       |
+| < 3.0   | No        |
 
 ## Reporting a vulnerability
 

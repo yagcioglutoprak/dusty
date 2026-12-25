@@ -45,9 +45,11 @@ xcodebuild -scheme Dusty -configuration Debug -derivedDataPath build CODE_SIGNIN
 build/Build/Products/Debug/Dusty.app/Contents/MacOS/Dusty --render-snapshots /tmp/dusty-snapshots
 ```
 
-That writes each state (welcome, home, scanning, a level, the confirmation,
-the undo receipt, settings, and the memory screen with its sheets, receipt,
-and home card) in light and dark. CI does the same on every
+That writes each state (welcome, home, scanning, the three lists, making room, the
+confirmation, the undo receipt, settings, and the memory screen with its sheets,
+receipt, and home card) in light and dark. `--only light`, `--only dark` or
+`--only demo` renders one part. `--only live` shows the panel on your own disk; it scans
+and never cleans. CI does the same on every
 branch that touches `Dusty/` and attaches the PNGs to the run as
 `panel-snapshots`, so reviewers can see a UI change without building it.
 
@@ -58,26 +60,33 @@ entry to `CleanerEngine/Sources/CleanerEngine/CleanupTargetRegistry.swift`:
 
 ```swift
 CleanupTarget(
-    id: "rust-cargo-cache",
-    displayName: "Cargo Registry Cache",
+    id: "deno-cache",
+    displayName: "Deno Cache",
     level: .developer,
-    pathTemplates: ["~/.cargo/registry/cache"],
+    pathTemplates: ["~/Library/Caches/deno"],
     category: "Package Manager",
     deletesContentsNotDirectory: true,
-    regenerates: true
+    comeback: .download
 )
 ```
 
 The scanner, the UI section, and the safety checks all pick it up from the
-registry. The one other thing a target needs is a name in every language the
-panel speaks: add a `"target.<id>" = "...";` line to `Localizable.strings` in
-each folder under `CleanerEngine/Sources/CleanerEngine/Resources/`. If you do
-not speak one of those languages, copy the English name and say so in the pull
-request. `python3 scripts/check-localization.py` checks this, and CI runs it.
+registry. `comeback` says what happens after a clean, and decides how carefully Dusty
+treats the target: `.byItself` (the app fills it again), `.download`, `.rebuild`, or
+`.never`. When in doubt, pick the more careful one.
+
+If your folder lies inside another target's folder, that is fine: the more specific
+target owns it, and the outer one leaves it out.
+
+The one other thing a target needs is a name and one plain sentence in every language
+the panel speaks: add `"target.<id>" = "...";` and `"about.<id>" = "...";` to
+`Localizable.strings` in each folder under
+`CleanerEngine/Sources/CleanerEngine/Resources/`. If you do not speak one of those
+languages, copy the English text and say so in the pull request. `python3 scripts/check-localization.py` checks this, and CI runs it.
 
 ## Translating the panel
 
-Dusty speaks English, French, Spanish, and Russian, and every other language is
+Dusty speaks English, French, German, Spanish, and Russian, and every other language is
 open. A translation needs no Swift: it is two string tables plus a few lines to
 register the language. The steps, and one issue per wanted language, are in
 [Help translate Dusty into your language](https://github.com/yagcioglutoprak/dusty/issues/33).

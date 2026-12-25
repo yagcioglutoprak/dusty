@@ -19,11 +19,12 @@ body:
   - type: dropdown
     id: level
     attributes:
-      label: Which level fits
+      label: What happens after it is gone
       options:
-        - Safe (regenerates instantly, zero impact)
-        - Developer (rebuilds or re-downloads)
-        - Deep (needs per-file review)
+        - The app fills it again on its own
+        - It is downloaded again when needed
+        - It is built again when needed
+        - It does not come back
     validations:
       required: true
   - type: textarea

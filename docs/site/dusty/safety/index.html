@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Dusty avoids deleting the wrong thing</title>
+<meta name="description" content="The safety rules of Dusty, an open-source Mac cleaner: a fixed list of folders, one check for every delete, files in use stay, and 30 seconds to undo.">
+<meta name="theme-color" content="#f3cf3a">
+<link rel="canonical" href="https://toprak.sh/dusty/safety/">
+<link rel="icon" href="/dusty/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="/dusty/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How Dusty avoids deleting the wrong thing">
+<meta property="og:description" content="The safety rules of Dusty, an open-source Mac cleaner: a fixed list of folders, one check for every delete, files in use stay, and 30 seconds to undo.">
+<meta property="og:url" content="https://toprak.sh/dusty/safety/">
+<meta property="og:image" content="https://toprak.sh/dusty/og-card.png?v=4">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/f/Archivo-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/dusty/dusty.css?v=2">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How Dusty avoids deleting the wrong thing", "datePublished": "2026-06-03", "dateModified": "2026-12-25", "author": {"@type": "Person", "name": "Toprak Yağcıoğlu", "url": "https://toprak.sh/"}, "about": {"@type": "SoftwareApplication", "name": "Dusty", "url": "https://toprak.sh/dusty/", "image": "https://toprak.sh/dusty/og-card.png", "downloadUrl": "https://github.com/yagcioglutoprak/dusty/releases/latest", "softwareVersion": "3.0.0", "dateModified": "2026-12-25", "operatingSystem": "macOS 13+", "applicationCategory": "UtilitiesApplication", "license": "https://github.com/yagcioglutoprak/dusty/blob/main/LICENSE", "author": {"@type": "Person", "name": "Toprak Yağcıoğlu", "url": "https://toprak.sh/"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="bar"><div class="wrap">
+<a class="brand" href="/dusty/"><svg viewBox="0 0 34 24" aria-hidden="true" fill="currentColor"><path d="M12 1a11 11 0 0 0 0 22z"/><g><circle cx="13.4" cy="3.2" r="2.6"/><circle cx="13.4" cy="7.6" r="2.6"/><circle cx="13.4" cy="12" r="2.6"/><circle cx="13.4" cy="16.4" r="2.6"/><circle cx="13.4" cy="20.8" r="2.6"/><circle cx="17.3" cy="5.4" r="2.1"/><circle cx="17.3" cy="9.8" r="2.1"/><circle cx="17.3" cy="14.2" r="2.1"/><circle cx="17.3" cy="18.6" r="2.1"/><circle cx="20.9" cy="7.6" r="1.65"/><circle cx="20.9" cy="12" r="1.65"/><circle cx="20.9" cy="16.4" r="1.65"/><circle cx="24.2" cy="5.4" r="1.2"/><circle cx="24.2" cy="9.8" r="1.2"/><circle cx="24.2" cy="14.2" r="1.2"/><circle cx="24.2" cy="18.6" r="1.2"/><circle cx="27.2" cy="7.6" r="0.85"/><circle cx="27.2" cy="12" r="0.85"/><circle cx="27.2" cy="16.4" r="0.85"/></g></svg>Dusty</a>
+<nav aria-label="Dusty"><a href="/dusty/safety/" aria-current=page>Safety</a><a href="/dusty/cleanmymac-alternative/">Compare</a><a class="keep" href="https://github.com/yagcioglutoprak/dusty">GitHub</a></nav>
+</div></header>
+<main id="main">
+<article class="article"><div class="wrap">
+<h1>How Dusty avoids deleting the wrong thing</h1>
+<p class="lead">A cleaner deletes files on a Mac its author has never seen. So the interesting part is not what it deletes. It is everything it refuses.</p>
+
+<h2>A list of what may go, not of what may not</h2>
+<p>Many tools protect a list of important folders and may touch the rest. That fails the day somebody forgets an entry. Dusty works the other way around: it can delete only from folders that are named in one public file. Forget an entry there, and Dusty cleans a little less.</p>
+<p>Each entry also says what happens afterwards. That decides how careful Dusty is with it.</p>
+<pre>CleanupTarget(
+    id: "deno-cache",
+    pathTemplates: ["~/Library/Caches/deno"],
+    comeback: .download   // or .byItself, .rebuild, .never
+)</pre>
+
+<h2>One door for every delete</h2>
+<p>The app has no code that deletes files. It hands a path to the engine, and the engine asks one function. The path has to pass all of these:</p>
+<ol>
+<li>It is inside a folder on the list.</li>
+<li>It is not, and does not contain, a folder that belongs to another entry. The app cache folder holds Homebrew’s downloads, for example, and those are Homebrew’s.</li>
+<li>It is not in Documents, Desktop, Pictures, Music, Movies, Mail, Messages, iCloud Drive or Keychains. This is checked even though none of them is on the list, in case the list is ever wrong.</li>
+<li>In Application Support, where apps keep real data, it is a named cache folder inside an app’s folder. Never the app’s folder itself.</li>
+<li>It is not a link, and no folder above it is a link that leads somewhere else. Dusty resolves the whole path and runs the checks again on the real one.</li>
+<li>It is on your own disk, and no other disk is mounted inside it.</li>
+</ol>
+
+<h2>Files in use stay</h2>
+<p>Knowing that Chrome is open is easy. Knowing about every other program is not, so Dusty does not guess. It asks macOS for the files each of your programs has open, for the folder it runs in, and for the paths it was started with.</p>
+<p>The last one matters for command line tools. Something started with <code>npx</code> runs as plain <code>node</code>, and only its arguments show that it lives in the npm cache. Dusty keeps that one folder and can still clean the rest.</p>
+<p>It asks when it scans, and again right before it deletes. An app you opened in between is respected.</p>
+
+<h2>Undo that is one rename</h2>
+<p>A cleaned item moves to Dusty’s own folder on the same disk. That takes one rename, whether it holds one file or 500,000. For 30 seconds you can put everything back, and the way back goes through the same checks. After that it is deleted.</p>
+<p>Things that can never be made again, like an old installer, go to the Trash instead and stay there until you empty it. Four things cannot wait and are final: the Trash itself, simulators, Docker data and Time Machine snapshots. Dusty says so before you confirm.</p>
+
+<h2>Automatic cleaning is stricter</h2>
+<p>You can let Dusty clean on a schedule. It is off until you turn it on. It takes only what is ticked by default, it never touches the Trash, and it tells you afterwards.</p>
+
+<h2>What version 2 got wrong</h2>
+<p>Version 3 fixes two mistakes that I found when I measured my own Mac.</p>
+<ul>
+<li>The app cache folder was cleaned as a whole. That included the caches of developer tools, which had their own entries, so they were counted twice and deleted by a button that said “Safe”. They download again, but the button promised something else. Rule 2 above is the fix.</li>
+<li>The code that measures a folder stopped at the first link inside it. A folder of 2.2 GB could show as 27 MB. Dusty now has a test that compares its figure with the one from <code>du</code>.</li>
+</ul>
+
+<h2>Check it yourself</h2>
+<p>The rules are in <a class="link" href="https://github.com/yagcioglutoprak/dusty/blob/main/CleanerEngine/Sources/CleanerEngine/SafetyValidator.swift">SafetyValidator.swift</a>, the list is in <a class="link" href="https://github.com/yagcioglutoprak/dusty/blob/main/CleanerEngine/Sources/CleanerEngine/CleanupTargetRegistry.swift">CleanupTargetRegistry.swift</a>, and the tests are next to them. If you find a way around them, please <a class="link" href="https://github.com/yagcioglutoprak/dusty/security/advisories/new">tell me privately</a>.</p>
+<div class="btns"><a class="btn" href="https://github.com/yagcioglutoprak/dusty/releases/latest">Download for Mac</a><a class="btn line" href="https://github.com/yagcioglutoprak/dusty">See the code</a></div>
+</div></article>
+</main>
+<footer><div class="wrap">
+<div><a href="/dusty/">Dusty</a><a href="/dusty/safety/">Safety</a><a href="https://github.com/yagcioglutoprak/dusty">GitHub</a><a href="https://github.com/yagcioglutoprak/dusty/releases/latest">Release notes</a></div>
+<div>Made by <a href="/">Toprak Yağcıoğlu</a></div>
+</div></footer>
+<script src="/dusty/dusty.js?v=1" defer></script>
+</body>
+</html>

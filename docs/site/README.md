@@ -1,21 +1,14 @@
-# Landing page source
+# Product pages
 
-`dusty/` is the source for the live product page at <https://toprak.sh/dusty>.
+`dusty/` is the source of <https://toprak.sh/dusty/> and its four companion pages:
+safety, and the comparisons with CleanMyMac, OnyX and Pearcleaner. Plain HTML with one
+stylesheet and one small script, no build step.
 
-It is a single self-contained static `index.html` (inline CSS and JS, no build
-step). The only external asset it needs is `demo.gif` (the hero capture). The
-`og-card.png` referenced in the social meta tags is loaded from the live URL.
+- `dusty/og-card.png` is the picture shown when a link is shared. It is rendered from
+  [`../social/card.html`](../social/card.html): open that file at 1280 x 640 and capture it.
+- `dusty/demo.gif`, `home.webp` and `room.webp` come from the app itself, with
+  `Dusty --render-snapshots <folder>` in a Debug build.
+- `llms.txt` is the summary at <https://toprak.sh/llms.txt>. Keep it factual and short.
 
-`llms.txt` is the source for the root AI/search crawler summary at
-<https://toprak.sh/llms.txt>. It should stay factual, compact, and linked to the
-canonical Dusty pages rather than duplicating the full landing page.
-
-The page is served by nginx from the VPS at `/var/www/toprak.sh/dusty/`. To
-deploy a change, back up the remote file first, then copy the new one up and fix
-permissions (files must be `644` or nginx returns 403):
-
-```sh
-ssh <host> "cp /var/www/toprak.sh/dusty/index.html /var/www/toprak.sh/dusty/index.html.bak.$(date +%Y%m%d)"
-scp docs/site/dusty/index.html <host>:/var/www/toprak.sh/dusty/index.html
-ssh <host> "chmod 644 /var/www/toprak.sh/dusty/index.html"
-```
+The site is a static deployment. The pages share their header, fonts and base styles with
+the rest of toprak.sh, so they only look right there or next to a copy of that site.
