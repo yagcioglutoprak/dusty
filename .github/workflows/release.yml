@@ -114,10 +114,19 @@ jobs:
           # The dusty CLI ships inside the app bundle. It goes in Contents/Helpers,
           # not Contents/MacOS: a case-insensitive filesystem would collide
           # "dusty" with the "Dusty" main executable there.
-          swift build -c release --product dusty --package-path CleanerEngine
           APP="Dusty/build/Build/Products/Release/Dusty.app"
           mkdir -p "$APP/Contents/Helpers"
-          cp CleanerEngine/.build/release/dusty "$APP/Contents/Helpers/dusty"
+          SLICES=()
+          for ARCH in arm64 x86_64; do
+            BUILD_CLI=(swift build -c release --product dusty --package-path CleanerEngine --triple "$ARCH-apple-macosx13.0")
+            "${BUILD_CLI[@]}"
+            SLICES+=("$("${BUILD_CLI[@]}" --show-bin-path)/dusty")
+          done
+          lipo -create "${SLICES[@]}" -output "$APP/Contents/Helpers/dusty"
+          # Dusty runs on Intel Macs too; an Xcode update must not end that unnoticed.
+          for BINARY in "$APP/Contents/MacOS/Dusty" "$APP/Contents/Helpers/dusty"; do
+            lipo "$BINARY" -verify_arch arm64 x86_64
+          done
           # Sparkle's nested helpers build ad-hoc signed; notarization rejects
           # them unless re-signed with the Developer ID, deepest first, app last.
           SPK="$APP/Contents/Frameworks/Sparkle.framework"
