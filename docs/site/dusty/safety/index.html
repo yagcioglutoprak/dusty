@@ -52,6 +52,10 @@
 <li>It is on your own disk, and no other disk is mounted inside it.</li>
 </ol>
 
+<h2>Real data in the wrong place</h2>
+<p>A cache folder should only hold things a program can make again. Some programs keep more in there: InDesign its crash recovery, rclone the files it still has to upload, JetBrains the Local History of your code, test browsers your logins. Dusty has a list of these and never takes them, even when you tick everything.</p>
+<p>A folder Dusty does not recognize is shown to you, but never ticked and never part of a plan.</p>
+
 <h2>Files in use stay</h2>
 <p>Knowing that Chrome is open is easy. Knowing about every other program is not, so Dusty does not guess. It asks macOS for the files each of your programs has open, for the folder it runs in, and for the paths it was started with.</p>
 <p>The last one matters for command line tools. Something started with <code>npx</code> runs as plain <code>node</code>, and only its arguments show that it lives in the npm cache. Dusty keeps that one folder and can still clean the rest.</p>
@@ -65,9 +69,10 @@
 <p>You can let Dusty clean on a schedule. It is off until you turn it on. It takes only what is ticked by default, it never touches the Trash, and it tells you afterwards.</p>
 
 <h2>What version 2 got wrong</h2>
-<p>Version 3 fixes two mistakes that I found when I measured my own Mac.</p>
+<p>Version 3 fixes three mistakes.</p>
 <ul>
 <li>The app cache folder was cleaned as a whole. That included the caches of developer tools, which had their own entries, so they were counted twice and deleted by a button that said “Safe”. They download again, but the button promised something else. Rule 2 above is the fix.</li>
+<li>It treated everything in the app cache folder as junk, also the real data named above.</li>
 <li>The code that measures a folder stopped at the first link inside it. A folder of 2.2 GB could show as 27 MB. Dusty now has a test that compares its figure with the one from <code>du</code>.</li>
 </ul>
 
