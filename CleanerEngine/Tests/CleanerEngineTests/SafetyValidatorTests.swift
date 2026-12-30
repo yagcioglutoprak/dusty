@@ -48,6 +48,24 @@ final class SafetyValidatorTests: XCTestCase {
         XCTAssertEqual(result.error, .prohibitedPath((docs as NSString).standardizingPath))
     }
 
+    func testShellHistoryIsProhibited() throws {
+        let sessions = tempHome.appendingPathComponent(".zsh_sessions")
+        try fileManager.createDirectory(at: sessions, withIntermediateDirectories: true)
+        let history = [
+            tempHome.appendingPathComponent(".zsh_history"),
+            tempHome.appendingPathComponent(".bash_history"),
+            sessions.appendingPathComponent("1234.history"),
+        ].map(\.path)
+
+        for path in history {
+            XCTAssertTrue(fileManager.createFile(atPath: path, contents: Data()))
+            for target in CleanupTargetRegistry.all {
+                let result = validator.validateDeletionPath(path, for: target)
+                XCTAssertEqual(result.error, .prohibitedPath((path as NSString).standardizingPath), target.id)
+            }
+        }
+    }
+
     func testPathOutsideAllowlistIsRejected() throws {
         let target = CleanupTargetRegistry.level1.first { $0.id == "user-logs" }!
         let random = tempHome.appendingPathComponent("Library/Caches/evil").path
