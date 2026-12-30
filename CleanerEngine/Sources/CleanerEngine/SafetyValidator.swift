@@ -84,6 +84,10 @@ public struct SafetyValidator: @unchecked Sendable {
         "Library/Keychains",
         "Mobile Documents",
         "Keychains",
+        // Shell history is user data, not cache, even though other cleaners clear it.
+        ".zsh_history",
+        ".bash_history",
+        ".zsh_sessions",
     ]
 
     // MARK: - Paths
