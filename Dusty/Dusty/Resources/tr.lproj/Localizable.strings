@@ -1,0 +1,340 @@
+/* Shared */
+"common.settings" = "Ayarlar";
+"common.cancel" = "Vazgeç";
+"common.open" = "Aç";
+"common.undo" = "Geri Al";
+"common.dryRun" = "Deneme";
+"common.revealInFinder" = "Finder'da Göster";
+
+/* Menu bar */
+"menubar.percentFree" = "%%%d boş";
+"menubar.toClean" = "%1$@ · %2$@ temizlenebilir";
+
+/* Panel header and scan */
+"panel.scan.rescan" = "Yeniden Tara";
+"panel.scan.start" = "Mac'imi tara";
+"panel.scan.starting" = "Başlıyor…";
+
+/* Panel footer */
+"panel.footer.madeBy" = "yapan:";
+"panel.footer.openSite" = "toprak.sh sitesini aç";
+
+/* Free space header */
+"header.a11y.label" = "Disk alanı";
+"header.a11y.value" = "%2$@ alanın %1$@ kadarı boş, yüzde %3$d dolu";
+
+/* Insights */
+"insights.title" = "Bilmekte fayda var";
+"insights.forecast" = "Bu hızla (günde %2$@) diskin dolmasına kalan süre: %1$@.";
+"insights.horizon.lessThanDay" = "bir günden az";
+
+/* Cleanup level sections */
+"level.clean" = "Temizle";
+"level.notScanned" = "Burada ne olduğunu tarama gösterir.";
+
+/* Confirmation */
+"confirm.title.dryRun" = "Temizlik önizlemesi: %@";
+"confirm.dryRunNote" = "Deneme: hiçbir şey silinmeyecek";
+"confirm.undoNote" = "30 saniye içinde her şeyi geri koyabilirsiniz.";
+"confirm.action.dryRun" = "Nelerin silineceğini göster";
+
+/* Result banner */
+"result.body.undoable" = "Fikrinizi mi değiştirdiniz? Geri koyun.";
+"result.skippedLine" = "%1$@: %2$@";
+
+/* Full Disk Access */
+"fda.title" = "macOS bazı klasörleri Dusty'den gizliyor";
+"fda.body" = "Çöp Sepeti'ni ve birkaç sistem önbelleğini de taramak için Dusty'ye Tam Disk Erişimi verin.";
+
+/* Errors */
+"error.noSelection" = "Temizlemek için en az bir öğe seçin.";
+"error.quitApps" = "Önbelleklerini temizlemek için önce kapatın: %@.";
+"error.cleanInProgress" = "Zaten bir temizlik sürüyor. Birazdan yeniden deneyin.";
+"error.cleanupFailed" = "Temizlik başarısız oldu: izinleri denetleyin veya yeniden deneyin.";
+"error.restorePartial" = "%2$d öğeden %1$d tanesi geri konuldu. Bazıları geri taşınamadı (eski yerlerinde başka bir şey olabilir).";
+
+/* Welcome */
+"welcome.title" = "Diskiniz, Mac'inizin yeniden oluşturabileceği şeylerle dolu.";
+"welcome.subtitle" = "Dusty bunları bulur ve tek tek gösterir. Neyin gideceğine siz karar verirsiniz.";
+"welcome.scan.hint" = "Boşaltılabilecek alanı arar. Hiçbir şey silinmez.";
+"welcome.skip" = "Önce biraz göz atayım";
+
+/* Settings */
+"settings.section.general" = "Genel";
+"settings.launchAtLogin" = "Oturum açılınca başlat";
+"settings.menuBarReclaimable" = "Kazanılabilir alanı menü çubuğunda göster";
+
+"settings.language" = "Panel dili";
+"settings.language.system" = "Sistemle aynı";
+"settings.language.restartNote" = "Dilin değişmesi için Dusty yeniden başlamalı.";
+"settings.language.restart" = "Dusty'yi Yeniden Başlat";
+
+"settings.autoScanEnabled" = "Arka planda tara";
+"settings.autoScanCaption" = "Menü çubuğundaki sayıyı sessizce güncel tutar. Kendi başına asla bir şey silmez.";
+
+"settings.autoCleanEnabled" = "Güvenli olanları düzenli temizle";
+"settings.autoCleanFrequency" = "Sıklık";
+"settings.frequency.daily" = "Her gün";
+"settings.frequency.weekly" = "Her hafta";
+"settings.frequency.biweekly" = "İki haftada bir";
+"settings.autoCleanLowDisk" = "Boş alan azalınca da temizle";
+"settings.autoCleanThreshold" = "Boş alan %d GB altına inince";
+"settings.autoCleanDeveloper" = "Geliştirici dosyalarını da kat";
+"settings.autoCleanDryRunNote" = "Varsayılan deneme modundayken kapalıdır: siz yokken hiçbir şey silinmez.";
+"settings.autoCleanCaption" = "Dusty Çöp Sepeti'ni asla kendi başına boşaltmaz, kullanımda olanı atlar ve sonrasında size haber verir. Bu temizlikler geri alınamaz.";
+
+"settings.section.stats" = "İstatistikler";
+"settings.stats.lifetime" = "Bugüne kadar kazanılan";
+"settings.stats.cleans" = "Temizlik sayısı";
+"settings.stats.since" = "Başlangıç";
+"settings.stats.recent" = "Son temizlikler";
+
+"settings.section.updates" = "Güncellemeler";
+"settings.updates.auto" = "Güncellemeleri otomatik denetle";
+"settings.updates.autoInstall" = "Otomatik indir ve yükle";
+"settings.updates.checkNow" = "Güncellemeleri Şimdi Denetle";
+
+"settings.section.cleanupDefaults" = "Temizlik varsayılanları";
+"settings.dryRunDefault" = "Varsayılan olarak deneme modu";
+"settings.moveToTrash" = "Geri gelmeyecek olanı Çöp Sepeti'ne taşı";
+
+"settings.section.safety" = "Güvenlik";
+"settings.safety.body" = "Dusty yalnızca belirli bir klasör listesinden silebilir; bir bağlantı üzerinden veya çalışan bir uygulamanın açık tuttuğu dosyayı asla silmez. Parolanızı istemez. Liste herkese açıktır, kaynak kodundadır.";
+"settings.safety.logPath" = "Silme günlüğü: ~/Library/Application Support/Dusty/";
+
+/* Notifications */
+"notification.action.cleanSafe" = "Temizle";
+"notification.lowDisk.title" = "Disk alanı azaldı";
+"notification.lowDisk.body" = "%@ kaldı. Dusty, uygulamalarınızın kendiliğinden yeniden oluşturduklarını temizleyebilir.";
+"notification.autoClean.title" = "Otomatik temizlik bitti";
+"notification.autoClean.body" = "Dusty %@ yer açtı. Silinen her yol silme günlüğünde.";
+"notification.autoCleanLowDisk.title" = "Disk alanı azalmıştı";
+"notification.autoCleanLowDisk.body" = "Dusty otomatik olarak %@ yer açtı. Silinen her yol silme günlüğünde.";
+
+/* Relative time */
+"time.justNow" = "az önce";
+
+/* Shortcuts actions */
+"intent.cleanSafe.title" = "Temizle";
+"intent.cleanSafe.shortTitle" = "Temizle";
+"intent.cleanSafe.description" = "Uygulamalarınızın kendiliğinden yeniden oluşturduğu önbellekleri ve günlükleri siler. Dusty'nin ana ekranındaki düğme gibidir ama geri alınamaz. Kullanımda olan atlanır, Çöp Sepeti'ne asla dokunulmaz ve silinen her yol silme günlüğüne yazılır.";
+"intent.cleanSafe.busy" = "Dusty şu anda temizlik yapıyor. Birazdan yeniden deneyin.";
+"intent.cleanSafe.scanFailed" = "Tarama başarısız oldu, hiçbir şey temizlenmedi.";
+"intent.cleanSafe.nothing" = "Şu anda temizlenecek bir şey yok.";
+"intent.cleanSafe.nothingSkipped" = "Şu anda temizlenecek bir şey yok. Kullanımda olduğu için dosyaları atlanan: %@.";
+"intent.reclaimable.title" = "Kazanılabilir Alanı Al";
+"intent.reclaimable.shortTitle" = "Kazanılabilir Alan";
+"intent.reclaimable.description" = "Mac'i tarar ve Dusty'nin ne kadar yer açabileceğini döndürür. Salt okunur: hiçbir şey silmez.";
+"intent.reclaimable.result" = "%1$@ silinebilir, bunun %2$@ kadarı bakmadan temizlenebilecek kadar güvenli.";
+
+/* Navigation and menus */
+"nav.back" = "Geri";
+"menu.more" = "Daha Fazla";
+"menu.deletionLog" = "Silme Günlüğünü Aç";
+"menu.checkUpdates" = "Güncellemeleri Denetle…";
+"menu.quit" = "Dusty'den Çık";
+"common.dismiss" = "Kapat";
+"common.copyPath" = "Yolu Kopyala";
+"a11y.selected" = "seçili";
+"a11y.notSelected" = "seçili değil";
+"a11y.partlySelected" = "kısmen seçili";
+
+/* Home */
+"home.dryRunHelp" = "Deneme modu açık: temizlikler yalnızca neyi sileceklerini bildirir.";
+"home.levels" = "Kendiniz göz atın";
+"home.level.hint" = "Bu düzeyde bulunan her öğeyi gösterir";
+"health.gettingFull" = "Dolmak üzere";
+"health.low" = "Yer azaldı";
+"hero.notScanned.body" = "Tarama, silinebilecekleri boyutlarıyla listeler. Asla bir şey silmez.";
+"hero.cleaning" = "Temizleniyor…";
+"hero.rescanHelp" = "Yeniden tara (⌘R)";
+
+/* Cleanup levels */
+"level.selectAll" = "Tümünü Seç";
+"level.selectNone" = "Seçimi Kaldır";
+"level.notScanned.title" = "Henüz taranmadı";
+"level.empty.title" = "Burada bir şey yok";
+"level.filter" = "Ada veya yola göre filtrele";
+"level.clearFilter" = "Filtreyi temizle";
+"level.noMatches" = "“%@” ile eşleşen bir şey yok.";
+"level.bar.selected" = "%@ seçili";
+"level.bar.nothing" = "Seçim yok";
+"level.bar.pick" = "Silinmesini istediklerinizi işaretleyin";
+"level.bar.preview" = "Önizle";
+"target.showMore" = "%d tane daha göster";
+"path.untouchedSince" = "Son kullanım: %@";
+
+/* Confirmation and receipt */
+"confirm.titleBytes" = "%@ temizlensin mi?";
+"toast.cleaned" = "%@ temizlendi";
+"toast.trashed" = "%@ Çöp Sepeti'ne taşındı";
+"toast.dryRun" = "Deneme: %@ temizlenecekti";
+"toast.dryRunBody" = "Hiçbir şey silinmedi.";
+"toast.freeSpace" = "Şu anda %@ boş";
+"toast.undoHelp" = "Her şeyi geri koy (⌘Z)";
+"insights.a11y.hint" = "Bunun bulunduğu listeyi açar";
+
+/* Settings, redesigned */
+"settings.section.menuBar" = "Menü çubuğu";
+"settings.section.automation" = "Otomasyon";
+"settings.menuBarStyle" = "Simgenin yanında göster";
+"menubarStyle.freeSpace" = "Boş alan";
+"menubarStyle.percentage" = "Yüzde";
+"menubarStyle.iconOnly" = "Yalnızca simge";
+"settings.refresh.title" = "Boş alanı güncelleme aralığı";
+"settings.value.seconds" = "%d sn";
+"settings.autoScanFrequency" = "Sıklık";
+"settings.threshold" = "Eşik";
+"settings.dryRunCaption" = "Temizlikler neyi sileceklerini bildirir, hiçbir şey silmez.";
+"settings.moveToTrashCaption" = "Eski yükleyiciler ve Xcode arşivleri. Yer, Çöp Sepeti'ni boşaltınca açılır.";
+"settings.logAge.title" = "Şundan eski sistem günlüklerini öner";
+"settings.about.tagline" = "Ücretsiz ve açık kaynak.";
+"settings.about.source" = "Kaynak kodunu gör";
+
+/* Memory */
+"menubar.memory" = "RAM %%%d";
+"memory.title" = "Bellek";
+"memory.reading" = "Bellek okunuyor…";
+"memory.subtitle" = "%@ RAM · canlı güncellenir";
+"memory.card.inUse" = "%1$@ / %2$@ kullanılıyor";
+"memory.card.withSwap" = "%1$@ · %2$@ takas";
+"memory.pressure.normal" = "Normal";
+"memory.pressure.warning" = "Artmış";
+"memory.pressure.critical" = "Yüksek";
+"memory.pressure.normalSentence" = "Baskı normal";
+"memory.pressure.warningSentence" = "Baskı artmış";
+"memory.pressure.criticalSentence" = "Baskı yüksek";
+"memory.pressure.help" = "Bellek baskısı: macOS'in bellek bulmak için ne kadar zorlandığı. Mac'in daha fazla belleğe ihtiyacı olup olmadığını boş bellek değil, bu gösterir.";
+"memory.hero.usedOf" = "kullanılıyor, toplam %@";
+"memory.a11y.value" = "%2$@ belleğin %1$@ kadarı kullanılıyor, %3$@";
+"memory.legend.apps" = "Uygulamalar";
+"memory.legend.compressed" = "Sıkıştırılmış";
+"memory.legend.wired" = "Sistem";
+"memory.legend.wiredHelp" = "Bağlı bellek: macOS'in kendisinin tuttuğu, asla diske taşınmayan bellek.";
+"memory.legend.cached" = "Önbellekteki dosyalar";
+"memory.legend.cachedHelp" = "Boştaki bellekte tutulan, yakın zamanda kullanılmış dosyalar. macOS bu belleği isteyen uygulamaya anında verir.";
+"memory.hero.lastHour" = "Kullanım, son bir saat";
+"memory.hero.swap" = "Takas %@";
+"memory.hero.swapHelp" = "Yer açmak için diske taşınan bellek. Baskı yüksekken bunun çok olması, Mac'in yavaşladığı andır.";
+"memory.hero.idleHeld" = "boştaki uygulamalarda";
+"memory.hero.idleNames" = "En az %1$@ süredir kullanılmıyor: %2$@.";
+"memory.hero.free" = "%@ boşalt";
+"memory.hero.tight.title" = "Bellek daraldı";
+"memory.hero.tight.body" = "Kullanmadığınız bir uygulamayı kapatınca belleği hemen geri gelir. Aşağıdan birini işaretleyin.";
+"memory.hero.fine.title" = "Belleğin durumu iyi";
+"memory.hero.fine.body" = "macOS boştaki belleği dosyaları önbelleğe almak için kullanır ve bir uygulama istediği anda geri verir. Boşaltılacak bir şey yok.";
+"memory.apps" = "Uygulamalar";
+"memory.apps.loading" = "Uygulamalar ölçülüyor…";
+"memory.apps.none" = "Açık uygulama yok.";
+"memory.apps.showFewer" = "Daha az göster";
+"memory.background" = "Diğer işlemler";
+"memory.background.note" = "Bunlar uygulama değil, bu yüzden Dusty onlara dokunmaz. Nereden başlattıysanız oradan durdurun.";
+"memory.footnote" = "Dusty uygulamaları ⌘Q gibi kapatır, asla zorla kapatmaz. purge komutunu da çalıştırmaz: macOS önbellekteki belleği bir uygulama istediği anda zaten geri verir.";
+"memory.bar.pick" = "Kapatmak istediğiniz uygulamaları işaretleyin";
+"memory.quit" = "Kapat";
+"memory.quitting" = "Kapatılıyor…";
+"memory.a11y.quitSelected" = "Seçili uygulamaları kapat";
+"memory.row.frontmost" = "Şu anda kullanılıyor";
+"memory.row.microphone" = "Mikrofonu kullanıyor";
+"memory.row.audio" = "Ses çalıyor";
+"memory.row.grew" = "%2$@ içinde %1$@ büyüdü";
+"memory.row.idle" = "%@ süredir kullanılmıyor";
+"memory.row.lastUsed" = "Son kullanım: %@";
+"memory.row.background" = "Arka planda";
+"memory.row.withProcesses" = "%1$@ · %2$@";
+"memory.relaunch" = "Yeniden Aç";
+"memory.relaunchHelp" = "Kapatıp yeniden açar. Çoğu uygulama kaldığı yerden sürer, belleği de baştaki düzeyine iner.";
+"memory.menu.quit" = "%@ uygulamasını kapat";
+"memory.menu.relaunch" = "%@ uygulamasını yeniden aç";
+"memory.error.noSelection" = "Kapatmak için en az bir uygulama işaretleyin.";
+"memory.confirm.subtitle" = "Yaklaşık %@ bellek boşaltır";
+"memory.confirm.available" = "Kullanılabilir bellek";
+"memory.confirm.about" = "yaklaşık %@";
+"memory.confirm.saveNote" = "Her uygulama ⌘Q ile kapanır gibi kapanır. Kaydedilmemiş işi olan önce size sorar.";
+"memory.confirm.reopenNote" = "Birkaç saniye boyunca sonuç bildiriminden yeniden açabilirsiniz.";
+"memory.confirm.safeNote" = "Hiçbir şey zorla kapatılmaz, hiçbir dosyaya dokunulmaz.";
+"memory.toast.freed" = "%@ bellek boşaltıldı";
+"memory.toast.available" = "Kullanılabilir bellek %1$@ → %2$@";
+"memory.toast.nothingQuit" = "Hiçbir uygulama kapanmadı";
+"memory.toast.notRelaunched" = "Hiçbir şey yeniden açılmadı";
+"memory.toast.relaunched" = "Yeniden açıldı: %@";
+"memory.toast.relaunchedBody" = "%@ bellek tutuyordu.";
+"memory.toast.stillOpen" = "Hâlâ açık: %@. Kaydedilmemiş işi soruyor olabilir.";
+"memory.toast.reopen" = "Yeniden Aç";
+"memory.toast.reopenHelp" = "Uygulamaları yeniden aç (⌘Z)";
+"notification.action.showMemory" = "Belleği Göster";
+"notification.memory.title" = "Bellek azalıyor";
+"notification.memory.title.critical" = "Mac'inizin belleği doldu";
+"notification.memory.body" = "En çok kullanan: %1$@ (%2$@). Kullanmadıklarınızı kapatmak için Dusty'yi açın.";
+"notification.memory.bodyNoApps" = "Kullanmadığınız uygulamaları kapatınca bellekleri geri gelir. Hangileri olduğunu görmek için Dusty'yi açın.";
+"settings.section.memory" = "Bellek";
+"settings.menuBarMemory" = "Bellek kullanımını menü çubuğunda göster";
+"settings.memoryAlerts" = "Bellek azalınca uyar";
+"settings.memoryAlertsCaption" = "Yalnızca baskı yüksek kaldığında, en çok bellek tutan uygulamaları belirterek.";
+"settings.memoryIdle" = "Kapatma önerisi için boşta kalma süresi";
+"settings.memory.footer" = "Dusty kendi başına asla bir şey kapatmaz. O önerir, siz onaylarsınız ve her uygulama ⌘Q ile kapanır gibi kapanır.";
+"intent.memory.title" = "Bellek Kullanımını Al";
+"intent.memory.shortTitle" = "Bellek Kullanımı";
+"intent.memory.description" = "Ne kadar bellek kullanıldığını, bellek baskısını ve en çok bellek tutan uygulamayı döndürür. Salt okunur: hiçbir şey kapatmaz.";
+"intent.memory.failed" = "Bellek istatistikleri okunamadı.";
+"intent.memory.result" = "%2$@ belleğin %1$@ kadarı kullanılıyor. %3$@.";
+"intent.memory.top" = "En çok kullanan: %1$@ (%2$@).";
+"memory.confirm.relaunchTitle" = "%@ yeniden açılsın mı?";
+"memory.confirm.relaunchSubtitle" = "%@ bellek tutuyor";
+"memory.confirm.relaunchNote" = "⌘Q ile kapanır gibi kapanır, sonra arka planda yeniden açılır. Çoğu uygulama pencerelerini geri getirir.";
+"memory.confirm.relaunchSaveNote" = "Kaydedilmemiş işi varsa önce size sorar.";
+"memory.card.idleApps" = "Son zamanlarda kullanılmadı: %@";
+"memory.card.freeHelp" = "Son zamanlarda kullanmadığınız uygulamaları kapatır. Dusty bunları listeler ve önce sorar.";
+
+/* Dusty 3 */
+"comeback.byItself" = "Kendiliğinden geri gelir";
+"comeback.download" = "Gerekince yeniden indirilir";
+"comeback.rebuild" = "Gerekince yeniden derlenir";
+"comeback.never" = "Geri gelmez";
+"confirm.noUndo" = "Bu işlem geri alınamaz.";
+"confirm.permanent" = "%@: hemen silinir, geri alınamaz.";
+"confirm.toTrash" = "%@: Çöp Sepeti'ne gider. Yer, sepeti boşaltınca açılır.";
+"disk.freeOf" = "boş, toplam %@";
+"disk.legend.dust" = "Silinebilir";
+"disk.legend.files" = "Dosyalarınız";
+"hero.allClean" = "Şu anda temizlenecek bir şey yok";
+"hero.allClean.body" = "Dusty arka planda göz kulak oluyor.";
+"hero.allClean.more" = "Kolay kısmı bitti. Gerisine sizin bakmanız gerek.";
+"hero.clean" = "%@ temizle";
+"hero.cleanNote" = "Yalnızca uygulamalarınızın kendiliğinden yeniden oluşturdukları. 30 saniye içinde geri alabilirsiniz.";
+"level.bar.after" = "Sonrasında %@ boş";
+"path.shared" = "%@ görünüyor ama çoğu, kalacak dosyalarla ortak";
+"room.a11y.goal" = "%@ yer aç";
+"room.goes" = "Bunlar silinebilir";
+"room.hint" = "Dusty yokluğunu en az hissedeceklerinizi seçer ve önce size gösterir.";
+"room.less" = "5 GB daha az";
+"room.more" = "5 GB daha çok";
+"room.missing" = "%@ daha gerekiyor";
+"room.need" = "Açılacak yer";
+"room.noMore" = "Dusty büyük başka bir şey bulamadı. Diskin geri kalanı kendi dosyalarınız.";
+"room.question" = "Belirli bir miktar mı gerekiyor?";
+"room.reached" = "Bu kadarı yeterli";
+"room.title" = "Yer aç";
+"room.trash" = "Çöp Sepeti'nde 30 günden eski olanlar";
+"room.yourCall" = "Bunlar büyük ama hâlâ gerekip gerekmediğini yalnızca siz bilirsiniz.";
+"scan.found" = "Şu ana dek %@ bulundu";
+"scan.looking" = "Silinebilecek şeyler aranıyor";
+"scan.stop" = "Durdur";
+"target.a11y.hide" = "Öğeleri gizler";
+"target.a11y.show" = "Her öğeyi gösterir";
+"target.inUse" = "Kullanan: %@";
+"target.quit" = "%@ uygulamasını kapat";
+"target.quitToClean" = "%1$@ bunun %2$@ kadarını kullanıyor.";
+"toast.inTrash" = "Bunun %@ kadarı, siz boşaltana dek Çöp Sepeti'nde kalır.";
+"welcome.fact1" = "Belgelere, fotoğraflara ve e-postalara erişmez.";
+"welcome.fact2" = "Bir uygulama dosyaları kullanırken onlara dokunmaz.";
+"welcome.fact3" = "Temizlikten sonra her şeyi geri koymak için 30 saniyeniz var.";
+"panel.footer.lifetime" = "Şu ana dek %@ temizlendi";
+
+/* Dusty 3 */
+"target.partlyInUse" = "%1$@ daha kullanımda, kullanan: %2$@";
+"hero.quitForMore" = "%2$@ daha temizlemek için önce kapatın: %1$@.";
+
+/* Dusty 3 */
+"path.unknown" = "Dusty bunu tanımıyor. İşaretlemeden önce içine bakın.";
+"confirm.noRoomForUndo" = "Diskiniz o kadar dolu ki Dusty bunları 30 saniye saklayamıyor. Hemen silinecekler.";
